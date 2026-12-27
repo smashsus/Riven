@@ -19,7 +19,7 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 | Bookmarks | Chromium bookmarks | **Shipped** — SQLite, add current page, remove |
 | Find in page | Chromium find | **Shipped** — native WebView find |
 | Downloads | `CloakDownloadController` | **Shipped** — DownloadManager, cookies/UA/referrer, `Download/Riven/` |
-| Home / new tab page | Chromium NTP | **Shipped** — offline `home.html` |
+| Home / new tab page | Chromium NTP | **Shipped** — Liquid Glass dashboard with live stats and tool cards (`home.html`) |
 | Share page | Chromium share | **Shipped** |
 | Incognito / private tabs | Chromium incognito | **Native spec** — roadmap (isolated cookie jars) |
 | Vertical tabs / sidebar | `CloakExtensionSidePanelContents`, sidebar | **Native spec** — extensions side panel not built |

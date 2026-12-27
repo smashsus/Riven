@@ -2,11 +2,11 @@ package com.riven.browser;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -32,6 +32,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -84,6 +85,7 @@ public class MainActivity extends Activity {
 
     private EditText urlBar;
     private ProgressBar progress;
+    private ImageView shieldIcon;
     private TextView shieldBadge;
     private FrameLayout container;
 
@@ -109,6 +111,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         urlBar = findViewById(R.id.url_bar);
         progress = findViewById(R.id.progress);
+        shieldIcon = findViewById(R.id.shield_icon);
         shieldBadge = findViewById(R.id.shield_badge);
         container = findViewById(R.id.browser_container);
 
@@ -130,11 +133,15 @@ public class MainActivity extends Activity {
         });
         findViewById(R.id.btn_home).setOnClickListener(v -> loadHome(current));
         findViewById(R.id.btn_tabs).setOnClickListener(v -> showTabsDialog());
-        findViewById(R.id.btn_menu).setOnClickListener(v -> showMenu());
-        shieldBadge.setOnClickListener(v -> showShieldsDialog());
+        findViewById(R.id.btn_menu).setOnClickListener(v -> {
+            updateNavState();
+            showMenu();
+        });
+        findViewById(R.id.shield_button).setOnClickListener(v -> showShieldsDialog());
 
         createTab(null, true);
         handleIntent(getIntent());
+        updateShield();
     }
 
     @Override
@@ -181,6 +188,21 @@ public class MainActivity extends Activity {
         progress.setVisibility(tab.web.getProgress() < 100 ? View.VISIBLE : View.GONE);
         progress.setProgress(tab.web.getProgress());
         updateShield();
+        updateNavState();
+    }
+
+    private void updateNavState() {
+        boolean home = current != null && isHome(current.url);
+        View homeBtn = findViewById(R.id.btn_home);
+        if (homeBtn != null) homeBtn.setSelected(home);
+        View tabsBtn = findViewById(R.id.btn_tabs);
+        if (tabsBtn != null) tabsBtn.setSelected(false);
+        boolean canBack = current != null && current.web.canGoBack();
+        boolean canForward = current != null && current.web.canGoForward();
+        View back = findViewById(R.id.btn_back);
+        if (back != null) back.setAlpha(canBack ? 1f : 0.38f);
+        View forward = findViewById(R.id.btn_forward);
+        if (forward != null) forward.setAlpha(canForward ? 1f : 0.38f);
     }
 
     private void closeTab(Tab tab) {
@@ -253,7 +275,7 @@ public class MainActivity extends Activity {
         cm.setAcceptThirdPartyCookies(web, true);
 
         web.setBackgroundColor(Color.WHITE);
-        web.addJavascriptInterface(new RivenBridge(web), "RivenNative");
+        web.addJavascriptInterface(new RivenBridge(web, this), "RivenNative");
         web.setWebViewClient(new RivenClient());
         web.setWebChromeClient(new RivenChrome());
         web.setFindListener((activeMatchOrdinal, numberOfMatches, isDoneCounting) -> {
@@ -293,6 +315,7 @@ public class MainActivity extends Activity {
                 progress.setVisibility(View.GONE);
                 if (!isHome(url) && !urlBar.hasFocus()) urlBar.setText(url);
                 updateShield();
+                updateNavState();
             }
             if (UrlUtils.isHttp(url)) {
                 injectPageFeatures(tab, url);
@@ -449,7 +472,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < LANG_CODES.length; i++) {
             if (LANG_CODES[i].equals(last)) { checked = i; break; }
         }
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        GlassDialog.Builder b = new GlassDialog.Builder(this);
         b.setTitle("Translate page");
         b.setSingleChoiceItems(LANG_NAMES, checked, (d, which) -> {
             prefs.setLastTranslateLang(LANG_CODES[which]);
@@ -482,7 +505,7 @@ public class MainActivity extends Activity {
         wrap.setPadding(pad, dp(4), pad, 0);
         wrap.addView(input, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("Find in page")
                 .setView(wrap)
                 .setPositiveButton("Find", (d, w) -> {
@@ -500,23 +523,62 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------- shields
 
     private void updateShield() {
-        if (shieldBadge == null) return;
+        if (shieldBadge == null || shieldIcon == null) return;
         boolean on = adBlocker.isEnabled();
         int blocked = current == null ? 0 : current.blocked;
         if (!on) {
-            shieldBadge.setText("OFF");
-            tintShield(Color.parseColor("#5C6788"));
+            shieldIcon.setImageTintList(ColorStateList.valueOf(getColor(R.color.ink_faint)));
+            shieldBadge.setVisibility(View.GONE);
+            return;
+        }
+        shieldIcon.setImageTintList(ColorStateList.valueOf(
+                blocked > 0 ? getColor(R.color.accent) : getColor(R.color.ink)));
+        if (blocked > 0) {
+            shieldBadge.setText(blocked > 99 ? "99" : String.valueOf(blocked));
+            shieldBadge.setVisibility(View.VISIBLE);
         } else {
-            shieldBadge.setText(String.valueOf(blocked));
-            tintShield(blocked > 0 ? getColor(R.color.shield_hit) : getColor(R.color.shield_ok));
+            shieldBadge.setVisibility(View.GONE);
         }
     }
 
-    @SuppressWarnings("deprecation")
-    private void tintShield(int color) {
-        if (shieldBadge.getBackground() != null) {
-            shieldBadge.getBackground().mutate().setTint(color);
+    /** Called by the home page's tool cards via RivenNative.open(). */
+    public void handleHomeAction(String action) {
+        if (action == null || current == null || !isHome(current.url)) return;
+        switch (action) {
+            case "shields": showShieldsDialog(); break;
+            case "extensions": showExtensionsDialog(); break;
+            case "zip": pickZip(); break;
+            case "sniffer": showMediaDialog(); break;
+            case "history": showHistoryDialog(); break;
+            case "bookmarks": showBookmarksDialog(); break;
+            case "settings": showSettingsDialog(); break;
+            case "tabs": showTabsDialog(); break;
+            case "menu": showMenu(); break;
+            case "translate": showTranslateDialog(); break;
+            case "reader": showReaderMode(); break;
+            default: break;
         }
+    }
+
+    public void searchFromHome(String query) {
+        if (query == null || query.trim().isEmpty()) return;
+        if (current == null || !isHome(current.url)) return;
+        navigateFromOmnibox(query);
+    }
+
+    /** Small stats snapshot for the home dashboard. */
+    public String statsJson() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("blocked", adBlocker.totalBlocked());
+            o.put("rules", adBlocker.ruleCount());
+            o.put("cosmetic", adBlocker.cosmeticCount());
+            o.put("extensions", extensionManager.list().size());
+            o.put("shields", adBlocker.isEnabled());
+            o.put("version", "0.1.0");
+        } catch (Exception ignored) {
+        }
+        return o.toString();
     }
 
     private void showShieldsDialog() {
@@ -529,7 +591,7 @@ public class MainActivity extends Activity {
                 + "Cosmetic rules loaded: " + adBlocker.cosmeticCount() + "\n\n"
                 + "Network blocking: " + (adBlocker.isEnabled() ? "ON" : "OFF") + "\n"
                 + "Cosmetic hiding: " + (prefs.cosmeticEnabled() ? "ON" : "OFF");
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("Riven Shields")
                 .setMessage(msg)
                 .setPositiveButton("Close", null)
@@ -558,7 +620,7 @@ public class MainActivity extends Activity {
                     + (e.userscript ? " · userscript" : " · MV" + e.manifestVersion)
                     + (e.description.isEmpty() ? "" : " · " + e.description);
         }
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        GlassDialog.Builder b = new GlassDialog.Builder(this);
         b.setTitle("Extensions (" + list.size() + ")");
         if (list.isEmpty()) {
             b.setMessage("No extensions installed.\n\nImport a .zip/.crx (MV3 content scripts) or a .user.js userscript, or install the bundled samples.");
@@ -574,7 +636,7 @@ public class MainActivity extends Activity {
     private void showExtensionActions(final ExtensionManager.Extension ext) {
         boolean enabled = extensionManager.isEnabled(ext);
         String[] actions = {enabled ? "Disable" : "Enable", "Uninstall", "Cancel"};
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle(ext.name)
                 .setItems(actions, (d, which) -> {
                     if (which == 0) {
@@ -673,7 +735,7 @@ public class MainActivity extends Activity {
                             msg.append("• ").append(result.errors.get(i)).append('\n');
                         }
                     }
-                    new AlertDialog.Builder(this)
+                    new GlassDialog.Builder(this)
                             .setTitle("Archive extracted")
                             .setMessage(msg.toString())
                             .setPositiveButton("OK", null)
@@ -718,7 +780,7 @@ public class MainActivity extends Activity {
     private void showMediaDialog() {
         final List<MediaSniffer.Item> items = mediaSniffer.snapshot();
         if (items.isEmpty()) {
-            new AlertDialog.Builder(this)
+            new GlassDialog.Builder(this)
                     .setTitle("Media sniffer")
                     .setMessage("No media streams detected yet.\n\nPlay a video or open a page with HLS (.m3u8), DASH (.mpd), MP4 or audio links and they will show up here.")
                     .setPositiveButton("OK", null)
@@ -734,7 +796,7 @@ public class MainActivity extends Activity {
             MediaSniffer.Item it = items.get(i);
             labels[i] = it.type + "  ·  " + UrlUtils.host(it.url) + "\n" + truncate(it.url, 80);
         }
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("Media sniffer (" + items.size() + ")")
                 .setItems(labels, (d, which) -> showMediaActions(items.get(which)))
                 .setNeutralButton("Clear", (d, w) -> {
@@ -747,7 +809,7 @@ public class MainActivity extends Activity {
 
     private void showMediaActions(final MediaSniffer.Item item) {
         String[] actions = {"Download with Riven", "Copy URL", "Open in this tab", "Open in new tab"};
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle(item.type)
                 .setItems(actions, (d, which) -> {
                     switch (which) {
@@ -781,7 +843,7 @@ public class MainActivity extends Activity {
             HistoryStore.Entry e = entries.get(i);
             labels[i] = (e.title == null || e.title.isEmpty() ? e.url : e.title) + "\n" + truncate(e.url, 80);
         }
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("History")
                 .setItems(labels, (d, which) -> openUrlInCurrent(entries.get(which).url))
                 .setNeutralButton("Clear all", (d, w) -> {
@@ -794,7 +856,7 @@ public class MainActivity extends Activity {
 
     private void showBookmarksDialog() {
         final List<HistoryStore.Entry> entries = historyStore.bookmarks();
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        GlassDialog.Builder b = new GlassDialog.Builder(this);
         if (entries.isEmpty()) {
             b.setTitle("Bookmarks");
             b.setMessage("No bookmarks yet.");
@@ -822,7 +884,7 @@ public class MainActivity extends Activity {
 
     private void showBookmarkActions(final HistoryStore.Entry entry) {
         String[] actions = {"Open", "Delete", "Cancel"};
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle(entry.title == null ? entry.url : entry.title)
                 .setItems(actions, (d, which) -> {
                     if (which == 0) openUrlInCurrent(entry.url);
@@ -855,7 +917,7 @@ public class MainActivity extends Activity {
                 "Remove imported filter list",
                 "Shields info (" + adBlocker.ruleCount() + " network / " + adBlocker.cosmeticCount() + " cosmetic rules)"
         };
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("Settings")
                 .setItems(items, (d, which) -> {
                     switch (which) {
@@ -904,7 +966,7 @@ public class MainActivity extends Activity {
         wrap.setPadding(pad, dp(4), pad, 0);
         wrap.addView(input, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(240)));
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("Custom filters (ABP syntax)")
                 .setView(wrap)
                 .setPositiveButton("Save", (d, w) -> {
@@ -926,7 +988,7 @@ public class MainActivity extends Activity {
         wrap.setPadding(pad, dp(4), pad, 0);
         wrap.addView(input, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("Import filter list")
                 .setMessage("Downloads an ABP-format filter list (max 8 MB) and merges it into Riven Shields. Large lists may slow page loads.")
                 .setView(wrap)
@@ -1032,7 +1094,7 @@ public class MainActivity extends Activity {
                 "Settings",
                 "About Riven"
         };
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("Riven")
                 .setItems(items, (d, which) -> {
                     switch (which) {
@@ -1064,7 +1126,7 @@ public class MainActivity extends Activity {
             labels[i] = (t == current ? "● " : "○ ") + (isHome(t.url) ? "Riven home" : t.title)
                     + "\n" + (isHome(t.url) ? "file:///android_asset/riven/home.html" : truncate(t.url, 70));
         }
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("Tabs (" + tabs.size() + ")")
                 .setItems(labels, (d, which) -> selectTab(tabs.get(which)))
                 .setNeutralButton("New tab", (d, w) -> createTab(null, true))
@@ -1104,7 +1166,7 @@ public class MainActivity extends Activity {
                 + "A privacy-first, feature-packed Android browser.\n\n"
                 + "Built-in features: ad blocking, translate, extensions and userscripts, ZIP extraction, reader mode, media sniffer, tabs, history, bookmarks and downloads.\n\n"
                 + "Riven is an independent clean-room project. It is not affiliated with or endorsed by any other browser vendor.";
-        new AlertDialog.Builder(this)
+        new GlassDialog.Builder(this)
                 .setTitle("About Riven")
                 .setMessage(msg)
                 .setPositiveButton("Close", null)

@@ -10,13 +10,16 @@ import java.lang.ref.WeakReference;
 
 /**
  * JS bridge exposed to pages as window.RivenNative.
- * Only translation is exposed; no file or navigation access from page scripts.
+ * Translation and home-dashboard actions only; no file or navigation access
+ * from arbitrary content (search/open are ignored unless the home page is active).
  */
 public final class RivenBridge {
     private final WeakReference<WebView> webView;
+    private final WeakReference<MainActivity> activity;
 
-    public RivenBridge(WebView webView) {
+    public RivenBridge(WebView webView, MainActivity activity) {
         this.webView = new WeakReference<>(webView);
+        this.activity = new WeakReference<>(activity);
     }
 
     @JavascriptInterface
@@ -47,6 +50,26 @@ public final class RivenBridge {
         }, "riven-translate");
         t.setDaemon(true);
         t.start();
+    }
+
+    @JavascriptInterface
+    public void open(final String action) {
+        final MainActivity a = activity.get();
+        if (a == null) return;
+        a.runOnUiThread(() -> a.handleHomeAction(action));
+    }
+
+    @JavascriptInterface
+    public void search(final String query) {
+        final MainActivity a = activity.get();
+        if (a == null) return;
+        a.runOnUiThread(() -> a.searchFromHome(query));
+    }
+
+    @JavascriptInterface
+    public String stats() {
+        final MainActivity a = activity.get();
+        return a == null ? "{}" : a.statsJson();
     }
 
     @JavascriptInterface

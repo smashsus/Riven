@@ -4,6 +4,8 @@
 
 Riven is an independent clean-room project. Its feature set was guided by reverse-engineering a reference Chromium-derived browser APK, then rebuilding the useful parts as readable, auditable Java and JavaScript. See [`docs/reverse-engineering.md`](docs/reverse-engineering.md) for that analysis and [`docs/features.md`](docs/features.md) for the parity map.
 
+The interface follows a **Liquid Glass** direction adopted from [Lelonio/Square](https://github.com/Lelonio/Square): soft ambient color, floating translucent pills, big corners, Inter typography and a single accent. See [`docs/design.md`](docs/design.md) for the token system and component specs.
+
 ## Features
 
 | Area | What Riven does |
@@ -21,9 +23,10 @@ Riven is an independent clean-room project. Its feature set was guided by revers
 | **Find in page** | Native WebView find with match counter. |
 | **Downloads** | System DownloadManager with cookies, user agent and referrer forwarded. |
 | **Privacy posture** | No analytics, no crash reporting, no remote config, no ad IDs. Only `INTERNET` and `ACCESS_NETWORK_STATE` are requested. |
-| **Home page** | Offline dark home screen with search, badges and quick tiles. |
+| **Home page** | Liquid Glass dashboard: ambient backdrop, editorial "Riven" header, glass search pill, live stats (blocked / rules / extensions), pastel quick-access cards and one-tap tool cards that open Shields, Extensions, ZIP extractor, Sniffer, History and Bookmarks. |
+| **Liquid Glass chrome** | Floating URL pill and circular Shields button over an ambient peach/lilac/cyan wash; page rendered in a 28 dp rounded pane; five-item floating glass nav pill with selected-state highlighting; all dialogs rebuilt as translucent rounded glass panels with dark pill actions. |
 
-Min SDK 29 (Android 10), target SDK 34. Roughly 76 KB as a debug APK — no bundled engine, uses the system WebView.
+Min SDK 29 (Android 10), target SDK 34. About 1 MB as a debug APK (the bundled Inter font is most of it) — no bundled engine, uses the system WebView.
 
 ## Install
 
@@ -56,8 +59,9 @@ CI: `.github/workflows/android.yml` builds the APK on pushes and pull requests a
 
 ## Usage
 
-- **Menu** (bottom bar) → everything: tabs, translate, reader, find, sniffer, extensions, ZIP extraction, bookmarks, history, downloads, share, settings, about.
-- **Shield badge** (top-left) → per-page and session block counts, toggle blocking, reset counter.
+- **Home dashboard** → search, stats, quick-access sites and tool cards (Shields, Extensions, ZIP extractor, Sniffer, History, Bookmarks).
+- **Menu** (bottom pill) → everything: tabs, translate, reader, find, sniffer, extensions, ZIP extraction, bookmarks, history, downloads, share, settings, about.
+- **Shields circle** (top-left) → per-page and session block counts, toggle blocking, reset counter. It shows a small accent badge when content was blocked on the page.
 - **Extensions** → *Samples* installs the bundled starter extension and userscript, *Import file* accepts `.zip`, `.crx` or `.user.js`.
 - **Settings** → cycle search engine, toggle network/cosmetic blocking, edit custom filters, import a remote filter list, inspect rule counts.
 
@@ -71,6 +75,7 @@ app/src/main/
   java/com/riven/browser/
     RivenApp.java            application singletons
     MainActivity.java        tabs, omnibox, interception, all dialogs/features
+    GlassDialog.java         Liquid Glass dialog builder (replaces AlertDialog)
     AdBlocker.java           ABP network + cosmetic engine
     ExtensionManager.java    MV3/MV2 + userscript install & injection
     ArchiveManager.java      safe ZIP extraction via MediaStore
@@ -81,17 +86,24 @@ app/src/main/
     UrlUtils.java            omnibox/search/URL helpers
     Prefs.java               typed SharedPreferences wrapper
   assets/riven/
-    home.html                offline start page
+    home.html                Liquid Glass dashboard / start page
+    fonts/inter.ttf          Inter for web surfaces (SIL OFL)
     filters.txt              starter filter list
     translate.js             in-page translator
-    reader.js                reader mode
+    reader.js                glass reader overlay
     sample-extension/        bundled MV3 starter extension
     userscripts/             bundled userscript
-  res/                       layouts, colors, icons
+  res/
+    font/inter.ttf           Inter for native chrome and dialogs
+    drawable/                glass pills, ambient backdrop, nav icons
+    color/                   selected-state nav text/icon selectors
+    layout/activity_main.xml floating header, page pane, glass nav pill
 docs/
   reverse-engineering.md     analysis of the reference APK
   features.md                feature map + parity status
   architecture.md            how Riven's pieces fit
+  design.md                  Liquid Glass tokens and component specs
+licenses/Inter-OFL.txt
 scripts/build.sh
 .github/workflows/android.yml
 ```
@@ -106,6 +118,7 @@ scripts/build.sh
 - ZIP extraction only; RAR/7z/tar are not supported yet. MOBI→EPUB and EPUB reading are not implemented.
 - Bookmarks/Downloads have simple list UIs; no sync, no account, no email masking, no favicon service.
 - Debug key only by default — replace it for any real distribution.
+- The Liquid Glass UI is light-only for now; there is no dark theme, dynamic color extraction from pages, or glass material intensity slider yet.
 
 ## Roadmap
 

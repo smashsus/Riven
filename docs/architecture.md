@@ -100,7 +100,18 @@ Only `http`/`https` URLs are stored. `Prefs` holds adblock/cosmetic toggles, sea
 
 ## UI
 
-A single `activity_main.xml`: shield badge, URL bar, progress bar, WebView container, five-button bottom bar (Back, Forward, Home, Tabs, Menu). Everything else is an `AlertDialog` or injected overlay. This keeps the app small but means list-heavy screens (history, bookmarks, downloads) are basic.
+A single `activity_main.xml` in the Liquid Glass style (see `docs/design.md`): root ambient backdrop, floating header with a circular shields button and a glass URL pill, thin progress bar, the WebView inside a rounded white pane, and a floating 70 dp glass nav pill with five icon+label items (Back, Forward, Home, Tabs, Menu). Home is the only nav item that receives the selected pill; Back/Forward dim when unavailable.
+
+All feature menus use `GlassDialog.Builder` instead of `AlertDialog`: a rounded translucent panel with a bold title, optional message/custom view, scrollable rows and pill actions. The builder implements only the methods Riven calls (`setTitle`, `setMessage`, `setItems`, `setSingleChoiceItems`, `setView`, `setPositive/Negative/NeutralButton`, `show`), so MainActivity code stays almost identical to the framework dialog version. Three-action dialogs stack their buttons; one or two actions sit in a row.
+
+The home page is a static HTML dashboard with a tiny JS layer talking to `RivenNative`:
+
+- `stats()` → JSON `{blocked, rules, cosmetic, extensions, shields, version}` rendered into the stats strip and Shields card subtitle.
+- `open(action)` → opens a native sheet, but only while the current tab is the home page.
+- `search(query)` → routes through the omnibox normaliser and chosen search engine, only from the home page.
+- `translate(reqId, lang, textsJson)` → the existing translation bridge.
+
+Because WebView has no isolated worlds, injected scripts still share the page's main world. `open`/`search` are gated on the active tab being home; `stats` is read-only and safe for any page to call.
 
 ## Build
 

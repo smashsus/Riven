@@ -11,10 +11,12 @@
     if (!el) {
       el = document.createElement('div');
       el.id = '__riven_toast';
-      el.style.cssText = 'position:fixed;left:50%;bottom:76px;transform:translateX(-50%);' +
-        'background:#0d1224;color:#e8ecff;padding:9px 16px;border-radius:20px;font:600 13px/1.3 system-ui,sans-serif;' +
-        'z-index:2147483647;box-shadow:0 6px 24px rgba(0,0,0,.35);border:1px solid #2a3766;pointer-events:none;' +
-        'max-width:86vw;text-align:center;';
+      el.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);' +
+        'background:rgba(255,255,255,.82);color:#15161a;padding:12px 18px;border-radius:22px;' +
+        'font:700 13px/1.3 -apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,system-ui,sans-serif;' +
+        'letter-spacing:-.01em;z-index:2147483647;box-shadow:0 16px 44px rgba(21,22,26,.16),inset 0 1px 0 rgba(255,255,255,.9);' +
+        'border:1px solid rgba(255,255,255,.95);backdrop-filter:blur(22px) saturate(1.5);' +
+        '-webkit-backdrop-filter:blur(22px) saturate(1.5);pointer-events:none;max-width:86vw;text-align:center;';
       (document.body || document.documentElement).appendChild(el);
     }
     el.textContent = text;

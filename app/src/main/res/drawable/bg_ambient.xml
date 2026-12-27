@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/page" />
+    <!-- Warm peach wash from the top-left -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:startColor="@color/blob_warm"
+                android:endColor="#00FFD0B8" />
+        </shape>
+    </item>
+    <!-- Lilac from the right -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="@color/blob_lilac"
+                android:endColor="#007C5CE6" />
+        </shape>
+    </item>
+    <!-- Cool cyan rising from the bottom -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="45"
+                android:startColor="@color/blob_cyan"
+                android:endColor="#0074D8F0" />
+        </shape>
+    </item>
+</layer-list>

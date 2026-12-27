@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Riven</string>
-    <string name="url_hint">Search or type a URL</string>
-    <string name="back">BACK</string>
-    <string name="forward">FWD</string>
-    <string name="home">HOME</string>
-    <string name="tabs">TABS</string>
-    <string name="menu">MENU</string>
+    <string name="url_hint">Search the web or enter a URL</string>
+    <string name="back">Back</string>
+    <string name="forward">Forward</string>
+    <string name="home">Home</string>
+    <string name="tabs">Tabs</string>
+    <string name="menu">Menu</string>
     <string name="shield_zero">0</string>
+    <string name="shield_description">Riven Shields</string>
 </resources>

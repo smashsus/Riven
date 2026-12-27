@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launcher_bg">#0D1224</color>
-    <color name="chrome_bg">#0D1224</color>
-    <color name="chrome_bg_alt">#161D36</color>
-    <color name="chrome_accent">#4F7CFF</color>
-    <color name="chrome_text">#E8ECFF</color>
-    <color name="chrome_muted">#8D97BD</color>
-    <color name="shield_ok">#1E9E6A</color>
-    <color name="shield_hit">#D9822B</color>
+    <!-- Liquid Glass tokens: a single grey ramp for structure, one accent for state. -->
+    <color name="page">#F1F2F6</color>
+    <color name="ink">#15161A</color>
+    <color name="ink_soft">#9915161A</color>
+    <color name="ink_faint">#6615161A</color>
+    <color name="accent">#7C5CE6</color>
+    <color name="accent_soft">#1F7C5CE6</color>
+    <color name="accent_warm">#FF7A45</color>
+    <color name="glass">#C7FFFFFF</color>
+    <color name="glass_strong">#E0FFFFFF</color>
+    <color name="glass_edge">#F2FFFFFF</color>
+    <color name="hairline">#14000000</color>
+    <color name="loop_hairline">#1F000000</color>
+    <color name="white">#FFFFFF</color>
+    <color name="launcher_bg">#F1F2F6</color>
+    <color name="blob_warm">#8CFFD0B8</color>
+    <color name="blob_lilac">#667C5CE6</color>
+    <color name="blob_cyan">#4D74D8F0</color>
 </resources>
