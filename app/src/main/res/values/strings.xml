@@ -9,4 +9,6 @@
     <string name="menu">Menu</string>
     <string name="shield_zero">0</string>
     <string name="shield_description">Riven Shields</string>
+    <string name="new_tab">New tab</string>
+    <string name="extensions">Extensions</string>
 </resources>

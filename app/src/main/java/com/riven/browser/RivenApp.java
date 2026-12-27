@@ -11,6 +11,7 @@ public class RivenApp extends Application {
     private ArchiveManager archiveManager;
     private MediaSniffer mediaSniffer;
     private HistoryStore historyStore;
+    private Downloader downloader;
 
     @Override
     public void onCreate() {
@@ -22,6 +23,7 @@ public class RivenApp extends Application {
         archiveManager = new ArchiveManager(this);
         mediaSniffer = new MediaSniffer();
         historyStore = new HistoryStore(this);
+        downloader = new Downloader(this);
     }
 
     public static RivenApp get() {
@@ -34,4 +36,5 @@ public class RivenApp extends Application {
     public ArchiveManager archiveManager() { return archiveManager; }
     public MediaSniffer mediaSniffer() { return mediaSniffer; }
     public HistoryStore historyStore() { return historyStore; }
+    public Downloader downloader() { return downloader; }
 }

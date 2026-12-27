@@ -14,6 +14,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -47,14 +49,17 @@ public final class ExtensionManager {
         public String name = "";
         public String version = "";
         public String description = "";
+        public String defaultLocale = "";
         public int manifestVersion = 3;
         public boolean userscript = false;
         public final List<ContentScript> scripts = new ArrayList<>();
     }
 
-    private static final int MAX_FILES = 200;
-    private static final int MAX_TOTAL_BYTES = 15 * 1024 * 1024;
-    private static final int MAX_FILE_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_FILES = 400;
+    private static final int MAX_TOTAL_BYTES = 30 * 1024 * 1024;
+    private static final int MAX_FILE_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_CRX_BYTES = 40 * 1024 * 1024;
+    private static final Pattern STORE_ID = Pattern.compile("(?<![a-p])[a-p]{32}(?![a-p])");
 
     private final Context appContext;
     private final Prefs prefs;
@@ -165,6 +170,49 @@ public final class ExtensionManager {
         return installUserscriptSource(source, "riven-demo.user.js");
     }
 
+    /** Extracts a 32-character Chrome Web Store extension id from a URL or raw id. */
+    public static String extractStoreId(String text) {
+        if (text == null) return null;
+        java.util.regex.Matcher m = STORE_ID.matcher(text.trim());
+        return m.find() ? m.group() : null;
+    }
+
+    /**
+     * Installs an extension straight from the Chrome Web Store by fetching its CRX from
+     * Google's update service. Content scripts in the CRX are installed; extensions that
+     * depend on a background service worker or popup-only UI will install but stay inert.
+     * Runs blocking network I/O; call from a background thread.
+     */
+    public Extension installFromChromeWebStore(String idOrUrl) throws IOException {
+        String id = extractStoreId(idOrUrl);
+        if (id == null) throw new IOException("No Chrome Web Store extension id found (expected 32 letters a-p)");
+        String endpoint = "https://clients2.google.com/service/update2/crx?response=redirect"
+                + "&prodversion=124.0.0.0&acceptformat=crx2,crx3&x=id%3D" + id + "%26uc";
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(endpoint).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Riven/0.2 Chrome/124.0.0.0");
+            conn.setRequestProperty("Accept-Encoding", "identity");
+            int code = conn.getResponseCode();
+            if (code != 200) throw new IOException("Chrome Web Store returned HTTP " + code);
+            InputStream in = conn.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+                if (bos.size() > MAX_CRX_BYTES) throw new IOException("CRX larger than " + (MAX_CRX_BYTES / (1024 * 1024)) + " MB");
+            }
+            in.close();
+            return installArchive(bos.toByteArray());
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     public Extension installUserscriptSource(String source, String fileName) throws IOException {
         Map<String, byte[]> files = new LinkedHashMap<>();
         String safe = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
@@ -199,6 +247,8 @@ public final class ExtensionManager {
             }
             if (scriptFile != null) ext.scripts.get(0).js.add(scriptFile);
         }
+        ext.name = localize(ext.name, ext.defaultLocale, files);
+        ext.description = localize(ext.description, ext.defaultLocale, files);
         if (ext.name.isEmpty()) ext.name = "Unnamed extension";
         ext.id = makeId(ext.name + "@" + ext.version + "@" + ext.userscript);
         File dir = new File(extensionsDir(), ext.id);
@@ -234,6 +284,7 @@ public final class ExtensionManager {
         ext.name = m.optString("name", "Unnamed extension");
         ext.version = m.optString("version", "0");
         ext.description = m.optString("description", "");
+        ext.defaultLocale = m.optString("default_locale", "");
         ext.manifestVersion = m.optInt("manifest_version", 3);
         JSONArray cs = m.optJSONArray("content_scripts");
         if (cs != null) {
@@ -248,6 +299,32 @@ public final class ExtensionManager {
             }
         }
         return ext;
+    }
+
+    /** Resolves Chrome i18n placeholders (__MSG_key__) from _locales/<default_locale>/messages.json. */
+    private static String localize(String value, String defaultLocale, Map<String, byte[]> files) {
+        if (value == null || !value.startsWith("__MSG_") || !value.endsWith("__") || value.length() < 9) {
+            return value == null ? "" : value;
+        }
+        String key = value.substring(6, value.length() - 2);
+        String[] locales = defaultLocale != null && !defaultLocale.isEmpty()
+                ? new String[]{defaultLocale, "en", "en_US"}
+                : new String[]{"en", "en_US"};
+        for (String locale : locales) {
+            byte[] raw = files.get("_locales/" + locale + "/messages.json");
+            if (raw == null) continue;
+            try {
+                JSONObject msgs = new JSONObject(new String(raw, StandardCharsets.UTF_8));
+                JSONObject entry = msgs.optJSONObject(key);
+                if (entry == null) entry = msgs.optJSONObject(key.toLowerCase(Locale.US));
+                if (entry != null) {
+                    String msg = entry.optString("message", "");
+                    if (!msg.isEmpty()) return msg;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return value;
     }
 
     private static void collectStrings(JSONArray arr, List<String> out) {
@@ -470,6 +547,7 @@ public final class ExtensionManager {
             o.put("name", ext.name);
             o.put("version", ext.version);
             o.put("description", ext.description);
+            o.put("defaultLocale", ext.defaultLocale);
             o.put("manifestVersion", ext.manifestVersion);
             o.put("userscript", ext.userscript);
             JSONArray arr = new JSONArray();
@@ -494,6 +572,7 @@ public final class ExtensionManager {
             ext.name = o.optString("name", "Unnamed extension");
             ext.version = o.optString("version", "0");
             ext.description = o.optString("description", "");
+            ext.defaultLocale = o.optString("defaultLocale", "");
             ext.manifestVersion = o.optInt("manifestVersion", 3);
             ext.userscript = o.optBoolean("userscript", false);
             JSONArray arr = o.optJSONArray("scripts");

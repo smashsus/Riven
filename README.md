@@ -11,20 +11,21 @@ The interface follows a **Liquid Glass** direction adopted from [Lelonio/Square]
 | Area | What Riven does |
 |---|---|
 | **Riven Shields** | ABP-syntax network ad/tracker blocker with domain anchors, wildcards, `@@` exceptions, type/party/domain options and an allow-before-block policy. Cosmetic element hiding with generic, site-specific and `#@#` exception rules. Live per-page block counter. |
-| **Filter lists** | Hand-curated starter list bundled. Paste custom rules, import an EasyList-style list from any URL (8 MB cap), or remove the import. |
+| **Togglable block lists** | Built-in, custom, imported and cosmetic lists each toggle on/off independently with live rule counts, plus a master network switch — all under *Shields → Block lists & toggles*. |
 | **Translate** | One-tap full-page translation into 19 languages with an in-page progress toast and one-tap restore of the original text. No API key. |
-| **Extensions** | Install unpacked MV3/MV2 packages from `.zip` or `.crx`, or install `.user.js` userscripts. Content scripts and CSS are injected on matching pages; a small `chrome.storage` / `chrome.runtime` / `chrome.i18n` shim is provided. Both a sample extension and a demo userscript ship with the app. |
+| **Extensions** | Top-bar puzzle button. Install content-script MV3/MV2 packages straight from the **Chrome Web Store** (paste a store link or the 32-char ID — Riven fetches the signed CRX from Google's update service), or import a `.zip` / `.crx` / `.user.js`. Content scripts and CSS are injected on matching pages; `__MSG_*` names resolve from `_locales`; a small `chrome.storage` / `chrome.runtime` / `chrome.i18n` shim is provided. Samples ship with the app. |
 | **ZIP extraction** | Pick a `.zip` and extract it safely (zip-slip rejected, size/entry caps) into `Download/Riven/<archive>/` via MediaStore — no storage permission needed on Android 10+. |
 | **Reader mode** | Article detection, clutter stripping, clean overlay with font-size controls and Escape/Close. Works offline, no network round-trip. |
-| **Media sniffer** | Passive detection of HLS (`.m3u8`), DASH (`.mpd`), direct video/audio and playlists while you browse. Download, copy URL, or open the stream. |
-| **Tabs** | Multiple WebView tabs, tab switcher with titles/URLs, close current, new tab. |
+| **Auto media detection** | No feature list to hunt through: Riven watches requests and pops a floating pill ("▶ 3 media streams · tap to view") above the nav bar whenever the current page has HLS (`.m3u8`), DASH (`.mpd`), direct video/audio or playlist candidates. Tap to download, copy URL or open the stream. |
+| **Tabs & tab preview** | Multiple WebView tabs. The Tabs button opens a horizontal card rail with live page thumbnails, per-card close buttons, a highlighted active card and a dashed "+" new-tab card. New tab (+) also lives in the top bar. |
 | **History & bookmarks** | Local SQLite history and bookmarks with quick dialogs. |
 | **Search & omnibox** | Google, DuckDuckGo, Bing or Brave. Smart input: URLs load directly, bare domains become `https://`, everything else searches. |
 | **Find in page** | Native WebView find with match counter. |
-| **Downloads** | System DownloadManager with cookies, user agent and referrer forwarded. |
+| **Downloads** | Built-in **32-chunk downloader** (Prism-like): probes for HTTP Range support, splits the file into up to 32 parallel ranged workers writing positionally into a staging file, follows redirects manually so headers survive, retries chunks, falls back to a single stream when Range or length is unavailable, then publishes to `Download/Riven/` via MediaStore. A floating pill tracks active progress; the Downloads sheet is a **directory browser** over `Download/Riven/` (subfolders, Open / Share / Delete) with active transfers, progress bars and Cancel. |
+| **DevTools** | In-app DevTools sheet: console capture per tab (log/info/warn/error, uncaught errors, unhandled rejections; 300-line ring buffer), a JS prompt that evaluates in the page and shows the result, and Clear. Settings toggles `WebView.setWebContentsDebuggingEnabled` for remote Chrome DevTools inspection over `chrome://inspect`. |
 | **Privacy posture** | No analytics, no crash reporting, no remote config, no ad IDs. Only `INTERNET` and `ACCESS_NETWORK_STATE` are requested. |
-| **Home page** | Liquid Glass dashboard: ambient backdrop, editorial "Riven" header, glass search pill, live stats (blocked / rules / extensions), pastel quick-access cards and one-tap tool cards that open Shields, Extensions, ZIP extractor, Sniffer, History and Bookmarks. |
-| **Liquid Glass chrome** | Floating URL pill and circular Shields button over an ambient peach/lilac/cyan wash; page rendered in a 28 dp rounded pane; five-item floating glass nav pill with selected-state highlighting; all dialogs rebuilt as translucent rounded glass panels with dark pill actions. |
+| **New tab** | Deliberately minimal: ambient backdrop, "New tab" eyebrow, oversized **Riven** wordmark and one big glass search pill. No stats, cards or dashboard — the omnibox and top-bar buttons handle everything else. |
+| **Liquid Glass chrome** | Floating top bar with circular Shields button, glass URL pill, new-tab (+) circle and extensions puzzle circle over an ambient peach/lilac/cyan wash; page rendered in a 28 dp rounded pane; five-item floating glass nav pill with selected-state highlighting; all dialogs as translucent rounded glass panels with dark pill actions. |
 
 Min SDK 29 (Android 10), target SDK 34. About 1 MB as a debug APK (the bundled Inter font is most of it) — no bundled engine, uses the system WebView.
 
@@ -33,7 +34,7 @@ Min SDK 29 (Android 10), target SDK 34. About 1 MB as a debug APK (the bundled I
 Grab the artifact from a [GitHub Actions](../../actions) run, or build locally:
 
 ```bash
-adb install -r dist/riven-0.1.0-debug.apk
+adb install -r dist/riven-0.2.0-debug.apk
 ```
 
 ## Build
@@ -59,11 +60,15 @@ CI: `.github/workflows/android.yml` builds the APK on pushes and pull requests a
 
 ## Usage
 
-- **Home dashboard** → search, stats, quick-access sites and tool cards (Shields, Extensions, ZIP extractor, Sniffer, History, Bookmarks).
-- **Menu** (bottom pill) → everything: tabs, translate, reader, find, sniffer, extensions, ZIP extraction, bookmarks, history, downloads, share, settings, about.
-- **Shields circle** (top-left) → per-page and session block counts, toggle blocking, reset counter. It shows a small accent badge when content was blocked on the page.
-- **Extensions** → *Samples* installs the bundled starter extension and userscript, *Import file* accepts `.zip`, `.crx` or `.user.js`.
-- **Settings** → cycle search engine, toggle network/cosmetic blocking, edit custom filters, import a remote filter list, inspect rule counts.
+- **New tab** → type in the big search pill or URL bar. Nothing else on the page.
+- **Top bar** → Shields circle, URL pill, **+** new tab, **extensions** puzzle (badge shows installed count). The Tabs item in the bottom bar opens the thumbnail preview rail.
+- **Menu** (bottom pill) → everything: tabs preview, translate, reader, find, DevTools, detected media, extensions, ZIP extraction, bookmarks, history, downloads, share, settings, about.
+- **Shields circle** (top-left) → per-page and session block counts → *Block lists & toggles* to switch built-in / custom / imported / cosmetic / master blocking individually, or reset counters. It shows an accent badge when content was blocked.
+- **Extensions** → *Add extension*: install from Chrome Web Store (link or ID), import `.zip` / `.crx` / `.user.js`, or install bundled samples.
+- **Media** → just browse. When a page requests video/audio, the auto-detected pill appears; tap it.
+- **Downloads** → tap the progress pill, or Menu → Downloads. Browse `Download/Riven/` folders, open/share/delete files, cancel active transfers, clear finished history.
+- **DevTools** → Menu → DevTools for console + JS prompt; enable *DevTools & remote debugging* in Settings to attach Chrome desktop via `chrome://inspect`.
+- **Settings** → cycle search engine, block lists & toggles, edit custom filters, import a remote filter list, toggle DevTools/remote debugging, inspect rule counts.
 
 Try the starter extension on `https://example.com` or Wikipedia: it adds a clickable visit counter. The demo userscript adds a badge on `example.com`.
 
@@ -80,17 +85,19 @@ app/src/main/
     ExtensionManager.java    MV3/MV2 + userscript install & injection
     ArchiveManager.java      safe ZIP extraction via MediaStore
     TranslationManager.java  translate endpoint client
-    RivenBridge.java         JS bridge for translation
+    RivenBridge.java         JS bridge: translate, new-tab search, console log
+    Downloader.java          32-chunk ranged HTTP downloader + MediaStore publish
     MediaSniffer.java        media URL detection
     HistoryStore.java        SQLite history/bookmarks
     UrlUtils.java            omnibox/search/URL helpers
     Prefs.java               typed SharedPreferences wrapper
   assets/riven/
-    home.html                Liquid Glass dashboard / start page
+    home.html                minimal Liquid Glass new-tab page
     fonts/inter.ttf          Inter for web surfaces (SIL OFL)
     filters.txt              starter filter list
     translate.js             in-page translator
     reader.js                glass reader overlay
+    devtools.js              console/error hook forwarding to RivenNative.log
     sample-extension/        bundled MV3 starter extension
     userscripts/             bundled userscript
   res/
@@ -111,20 +118,22 @@ scripts/build.sh
 ## Known limits
 
 - Riven is a **WebView browser**, not a Chromium fork. Site isolation, custom renderer hardening, V8/Blink patches and native adblock integration are out of scope; blocking happens in `shouldInterceptRequest` and CSS injection.
-- Extensions run **content scripts only**. MV3 background service workers, DNR rules, side panels, `webRequest` and privileged APIs are not executed; `chrome.*` shims cover `storage.local`, `runtime.sendMessage/getURL`, and `i18n` basics.
+- Extensions run **content scripts only**. Chrome Web Store extensions install from their signed CRX (content scripts + CSS + `_locales` names), but MV3 background service workers, popup/options UI, DNR rules, side panels, `webRequest` and privileged APIs are not executed, so service-worker-dependent extensions stay inert. `chrome.*` shims cover `storage.local`, `runtime.sendMessage/getURL`, and `i18n` basics. Store installs are unverified beyond Google's own CDN signature; no update checks.
+- In-app DevTools is a console + JS evaluator, not full Chrome DevTools; for DOM/network/sources use remote debugging with desktop Chrome over `adb`/`chrome://inspect`.
+- The 32-chunk downloader needs servers that honor `Range` and report length; other downloads fall back to one stream. No pause/resume yet, and `blob:`/`data:` URLs are not handled.
 - Unsupported ABP options (`popup`, `csp`, `redirect`, `rewrite`, `$elemhide`, procedural cosmetic selectors) are ignored. All filters apply globally; there is no per-site allowlist yet.
 - Translation uses a public Google endpoint, so translated text leaves the device. No offline translation model is bundled.
 - Media sniffer detects URLs; it does not mux HLS/DASH into MP4 (no FFmpeg), and DRM streams will not download.
 - ZIP extraction only; RAR/7z/tar are not supported yet. MOBI→EPUB and EPUB reading are not implemented.
-- Bookmarks/Downloads have simple list UIs; no sync, no account, no email masking, no favicon service.
+- No sync, no account, no email masking, no favicon service; the Downloads folder browser only lists `Download/Riven/`.
 - Debug key only by default — replace it for any real distribution.
 - The Liquid Glass UI is light-only for now; there is no dark theme, dynamic color extraction from pages, or glass material intensity slider yet.
 
 ## Roadmap
 
 1. Per-site Shields allowlist + cosmetic picker, subscription lists with auto-update.
-2. Background page/worker support and `chrome.tabs`/`chrome.webRequest` subset for extensions.
-3. Download queue UI, pause/resume, and local file manager for extracted archives.
+2. Background page/worker support and `chrome.tabs`/`chrome.webRequest` subset for extensions (plus extension popups).
+3. Pause/resume and resume-from-interrupted for the chunked downloader, and opening extracted archives in place.
 4. Offline translation fallback and reader typography/theme preferences.
 5. HLS download via MediaCodec/MediaMuxer (non-DRM).
 6. Vertical tabs, tab groups, private tabs with isolated cookie jars.

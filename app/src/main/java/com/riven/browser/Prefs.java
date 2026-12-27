@@ -68,4 +68,40 @@ public final class Prefs {
     public void setReaderDark(boolean dark) {
         sp.edit().putBoolean("reader_dark", dark).apply();
     }
+
+    // ---- block lists (individually togglable) ----
+
+    public boolean blockBuiltin() {
+        return sp.getBoolean("block_builtin", true);
+    }
+
+    public void setBlockBuiltin(boolean enabled) {
+        sp.edit().putBoolean("block_builtin", enabled).apply();
+    }
+
+    public boolean blockCustom() {
+        return sp.getBoolean("block_custom", true);
+    }
+
+    public void setBlockCustom(boolean enabled) {
+        sp.edit().putBoolean("block_custom", enabled).apply();
+    }
+
+    public boolean blockImported() {
+        return sp.getBoolean("block_imported", true);
+    }
+
+    public void setBlockImported(boolean enabled) {
+        sp.edit().putBoolean("block_imported", enabled).apply();
+    }
+
+    // ---- devtools ----
+
+    public boolean devtoolsEnabled() {
+        return sp.getBoolean("devtools_enabled", true);
+    }
+
+    public void setDevtoolsEnabled(boolean enabled) {
+        sp.edit().putBoolean("devtools_enabled", enabled).apply();
+    }
 }

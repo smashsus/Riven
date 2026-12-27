@@ -4,7 +4,7 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 
 ## Legend
 
-- **Shipped** — working in Riven 0.1.0, in-app.
+- **Shipped** — working in Riven 0.2.0, in-app.
 - **Partial** — useful subset implemented, meaningful gaps remain.
 - **Native spec** — feature understood from the reference, independent implementation planned or deferred.
 - **Dropped** — intentionally not built.
@@ -13,13 +13,13 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 
 | Feature | Reference evidence | Riven status |
 |---|---|---|
-| Tabbed browsing | Chromium tab model | **Shipped** — WebView tabs, switcher, close, new tab |
+| Tabbed browsing | Chromium tab model | **Shipped** — WebView tabs, horizontal thumbnail preview rail with per-card close and "+" card, top-bar new-tab button |
 | Omnibox with search + URL detection | Chromium omnibox | **Shipped** — Google/DuckDuckGo/Bing/Brave, URL heuristics |
 | History | Chromium history | **Shipped** — SQLite, list dialog, clear |
 | Bookmarks | Chromium bookmarks | **Shipped** — SQLite, add current page, remove |
 | Find in page | Chromium find | **Shipped** — native WebView find |
-| Downloads | `CloakDownloadController` | **Shipped** — DownloadManager, cookies/UA/referrer, `Download/Riven/` |
-| Home / new tab page | Chromium NTP | **Shipped** — Liquid Glass dashboard with live stats and tool cards (`home.html`) |
+| Downloads | `CloakDownloadController` | **Shipped** — in-app 32-chunk ranged downloader (redirect-safe, retries, single-stream fallback), cookies/UA/referrer, MediaStore publish to `Download/Riven/`, folder-browser sheet with open/share/delete, active progress pill; no pause/resume |
+| Home / new tab page | Chromium NTP | **Shipped** — minimal Liquid Glass start page: wordmark + single search pill, no dashboard (`home.html`) |
 | Share page | Chromium share | **Shipped** |
 | Incognito / private tabs | Chromium incognito | **Native spec** — roadmap (isolated cookie jars) |
 | Vertical tabs / sidebar | `CloakExtensionSidePanelContents`, sidebar | **Native spec** — extensions side panel not built |
@@ -40,6 +40,7 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 | Scriptlet injection | Brave scriptlets / `inject_resources` | **Native spec** |
 | Filter list subscriptions + updater | `components/brave_shields`, component updater | **Partial** — bundled starter list, custom rules, one remote import (max 8 MB), manual remove; no auto-update |
 | Per-site Shields controls | `CloakShieldsSettings`, shields panel | **Partial** — global toggle + counters; no per-site allowlist yet |
+| Individual block-list toggles | `brave_shields` filter list manager | **Shipped** — built-in / custom / imported / cosmetic / master network switch, each with live rule counts |
 | Fingerprint farbling | `CloakFarblingLevel`, `CloakScrubWebGPUAdapterInfo`, `CloakRoundTimeStamps`, `CloakSessionCache`, `CloakBlockScreenFingerprinting` | **Native spec** — WebView does not expose enough hooks for clean farbling |
 | Debounce / bounce tracking protection | `components/debounce` | **Native spec** |
 | De-AMP | `de_amp` | **Native spec** |
@@ -64,6 +65,8 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 | Feature | Reference evidence | Riven status |
 |---|---|---|
 | Install ZIP / CRX packages | `CloakExtensionsBridge`, `extension_policy`, `inject_resources` | **Shipped** — manifest parsing, safe extraction, CRX→ZIP offset detection |
+| Chrome Web Store install | Chromium Web Store / CWS update service | **Partial** — paste a store link or 32-char ID; fetches the signed CRX from `clients2.google.com/service/update2/crx`, resolves `__MSG_*` names from `_locales`; content scripts + CSS only, no background worker/popup |
+| Extensions top-bar button | Chromium extensions menu | **Shipped** — puzzle-circle button with installed-count badge opens the Extensions sheet |
 | Content scripts + CSS | Chromium extension pipeline | **Shipped** — Chrome match patterns, `run_at` recorded (all run at idle) |
 | Userscripts | — (Quetta-style bonus) | **Shipped** — `.user.js` metadata parsing, match/include, install & inject |
 | `chrome.storage` shim | Chromium `chrome.*` | **Shipped** — `storage.local` get/set via page localStorage, Promise + callback |
@@ -81,7 +84,8 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 | Feature | Reference evidence | Riven status |
 |---|---|---|
 | M3U8 / HLS sniffing | `CloakM3u8SnifferEnabled`, `components/m3u8_sniffer` | **Shipped** — passive URL/type detection for HLS, DASH, direct media |
-| Media download toolbar | `CLOAK_SHOW_MEDIA_TOOLBAR`, `CLOAK_SHOW_VIDEO_MENU`, FFmpeg bridge | **Partial** — download/copy/open detected stream URLs; no in-page toolbar |
+| Media download toolbar | `CLOAK_SHOW_MEDIA_TOOLBAR`, `CLOAK_SHOW_VIDEO_MENU`, FFmpeg bridge | **Partial** — auto-detection surfaces a floating pill above the nav bar when the current page has streams; tap to download/copy/open detected URLs; no in-page toolbar |
+| In-app DevTools + remote debugging | Chromium DevTools | **Partial** — per-tab console capture (log/info/warn/error, uncaught errors, rejections), JS eval prompt, Clear; Settings toggles WebView remote debugging for desktop Chrome via `chrome://inspect` |
 | HLS/DASH → MP4 remux | `libquettaffmpeg.so` (`FFmpegBridge`) | **Native spec** — no bundled FFmpeg |
 | Background video playback | `CLOAK_BACKGROUND_VIDEO_PLAY` | **Native spec** |
 | ZIP extraction | `QuettaArchiveBridge`, `components/archive`, `SizeLimitDispatcher` | **Shipped** — safe extraction to `Download/Riven/<archive>/`, caps: 1000 entries, 150 MB/file, 300 MB total, zip-slip blocked |
@@ -101,7 +105,7 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 | Favicon proxy | `f.quetta.net/favicon` | **Dropped** — no third-party favicon fetching |
 | Crash reporting / analytics | `cloak_crash`, `mixpanel_sdk`, Crashlytics | **Dropped** — no telemetry |
 | Firebase / GMS / Play Core | base manifest components | **Dropped** |
-| Custom user agent | `Quetta User Agent` | **Partial** — appends `Riven/0.1`; no UA switcher UI |
+| Custom user agent | `Quetta User Agent` | **Partial** — appends `Riven/0.2`; no UA switcher UI |
 | Default browser role | Chromium intent filters | **Partial** — handles `VIEW` for http/https, not `http` authentication or `web+` schemes |
 | Autofill / passwords | Chromium + GMS | **Native spec** — WebView autofill only |
 | Proxy settings | Chromium | **Native spec** |

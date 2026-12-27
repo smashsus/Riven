@@ -128,8 +128,11 @@ public final class GlassDialog {
                 if (customView.getParent() instanceof ViewGroup) {
                     ((ViewGroup) customView.getParent()).removeView(customView);
                 }
+                ViewGroup.LayoutParams existing = customView.getLayoutParams();
+                int customHeight = existing != null && existing.height > 0
+                        ? existing.height : ViewGroup.LayoutParams.WRAP_CONTENT;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        ViewGroup.LayoutParams.MATCH_PARENT, customHeight);
                 lp.topMargin = dp(14);
                 panel.addView(customView, lp);
             }

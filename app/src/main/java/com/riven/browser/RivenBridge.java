@@ -10,8 +10,8 @@ import java.lang.ref.WeakReference;
 
 /**
  * JS bridge exposed to pages as window.RivenNative.
- * Translation and home-dashboard actions only; no file or navigation access
- * from arbitrary content (search/open are ignored unless the home page is active).
+ * Translation, new-tab search and console logging only; no file or navigation access
+ * from arbitrary content (search is ignored unless the new-tab page is active).
  */
 public final class RivenBridge {
     private final WeakReference<WebView> webView;
@@ -53,27 +53,23 @@ public final class RivenBridge {
     }
 
     @JavascriptInterface
-    public void open(final String action) {
-        final MainActivity a = activity.get();
-        if (a == null) return;
-        a.runOnUiThread(() -> a.handleHomeAction(action));
-    }
-
-    @JavascriptInterface
     public void search(final String query) {
         final MainActivity a = activity.get();
         if (a == null) return;
         a.runOnUiThread(() -> a.searchFromHome(query));
     }
 
+    /** Console capture for the in-app DevTools sheet. */
     @JavascriptInterface
-    public String stats() {
+    public void log(final String level, final String message) {
         final MainActivity a = activity.get();
-        return a == null ? "{}" : a.statsJson();
+        final WebView view = webView.get();
+        if (a == null || view == null) return;
+        a.runOnUiThread(() -> a.onConsoleLog(view, level, message));
     }
 
     @JavascriptInterface
     public String version() {
-        return "0.1.0";
+        return "0.2.0";
     }
 }

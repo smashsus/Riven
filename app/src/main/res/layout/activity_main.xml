@@ -1,218 +1,329 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_ambient"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:fitsSystemWindows="true"
-    android:orientation="vertical">
+    android:fitsSystemWindows="true">
 
-    <!-- Floating glass header: circular Shields button + URL pill -->
     <LinearLayout
         android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical">
+
+        <!-- Floating glass header: shields, URL pill, new tab, extensions -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dp"
+            android:paddingTop="10dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="8dp">
+
+            <FrameLayout
+                android:id="@+id/shield_button"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_shield_button"
+                android:clickable="true"
+                android:contentDescription="@string/shield_description"
+                android:elevation="5dp"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/shield_icon"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_shield"
+                    android:tint="@color/ink" />
+
+                <TextView
+                    android:id="@+id/shield_badge"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="3dp"
+                    android:layout_marginEnd="2dp"
+                    android:background="@drawable/bg_shield_badge"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/white"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="7dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_glass_pill"
+                android:elevation="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="13dp"
+                android:paddingEnd="10dp">
+
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_search"
+                    android:tint="@color/ink_faint" />
+
+                <EditText
+                    android:id="@+id/url_bar"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="7dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:fontFamily="@font/inter"
+                    android:hint="@string/url_hint"
+                    android:imeOptions="actionGo"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:selectAllOnFocus="true"
+                    android:singleLine="true"
+                    android:textColor="@color/ink"
+                    android:textColorHint="@color/ink_faint"
+                    android:textSize="14.5sp" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/btn_new_tab"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="7dp"
+                android:background="@drawable/bg_shield_button"
+                android:clickable="true"
+                android:contentDescription="@string/new_tab"
+                android:elevation="5dp"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_add"
+                    android:tint="@color/ink" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/btn_extensions"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="7dp"
+                android:background="@drawable/bg_shield_button"
+                android:clickable="true"
+                android:contentDescription="@string/extensions"
+                android:elevation="5dp"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_extensions"
+                    android:tint="@color/ink" />
+
+                <TextView
+                    android:id="@+id/ext_badge"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="3dp"
+                    android:layout_marginEnd="2dp"
+                    android:background="@drawable/bg_shield_badge"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/white"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_marginLeft="22dp"
+            android:layout_marginRight="22dp"
+            android:max="100"
+            android:progressBackgroundTint="@android:color/transparent"
+            android:progressTint="@color/accent"
+            android:visibility="gone" />
+
+        <!-- The page sits like a rounded pane floating over the ambient backdrop -->
+        <FrameLayout
+            android:id="@+id/browser_container"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginLeft="10dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginRight="10dp"
+            android:layout_marginBottom="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_page_card"
+            android:clipToOutline="true"
+            android:elevation="6dp" />
+
+        <!-- Floating glass navigation pill -->
+        <LinearLayout
+            android:id="@+id/nav_bar"
+            android:layout_width="match_parent"
+            android:layout_height="70dp"
+            android:layout_marginLeft="14dp"
+            android:layout_marginRight="14dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_nav_bar"
+            android:baselineAligned="false"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:elevation="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="6dp">
+
+            <LinearLayout
+                android:id="@+id/btn_back"
+                style="@style/NavItem">
+
+                <ImageView
+                    style="@style/NavIcon"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_back" />
+
+                <TextView
+                    style="@style/NavLabel"
+                    android:text="@string/back" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btn_forward"
+                style="@style/NavItem">
+
+                <ImageView
+                    style="@style/NavIcon"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_forward" />
+
+                <TextView
+                    style="@style/NavLabel"
+                    android:text="@string/forward" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btn_home"
+                style="@style/NavItem">
+
+                <ImageView
+                    style="@style/NavIcon"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_home" />
+
+                <TextView
+                    style="@style/NavLabel"
+                    android:text="@string/home" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btn_tabs"
+                style="@style/NavItem">
+
+                <ImageView
+                    style="@style/NavIcon"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_tabs" />
+
+                <TextView
+                    android:id="@+id/tabs_label"
+                    style="@style/NavLabel"
+                    android:text="@string/tabs" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btn_menu"
+                style="@style/NavItem">
+
+                <ImageView
+                    style="@style/NavIcon"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_menu" />
+
+                <TextView
+                    style="@style/NavLabel"
+                    android:text="@string/menu" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Floating pills above the nav bar: active downloads and auto-detected media -->
+    <TextView
+        android:id="@+id/download_chip"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="136dp"
+        android:background="@drawable/bg_pill_dark"
+        android:clickable="true"
+        android:elevation="10dp"
+        android:focusable="true"
+        android:fontFamily="@font/inter"
+        android:maxWidth="300dp"
         android:paddingLeft="16dp"
         android:paddingTop="10dp"
         android:paddingRight="16dp"
-        android:paddingBottom="8dp">
-
-        <FrameLayout
-            android:id="@+id/shield_button"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@drawable/bg_shield_button"
-            android:clickable="true"
-            android:contentDescription="@string/shield_description"
-            android:elevation="5dp"
-            android:focusable="true">
-
-            <ImageView
-                android:id="@+id/shield_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_shield"
-                android:tint="@color/ink" />
-
-            <TextView
-                android:id="@+id/shield_badge"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="top|end"
-                android:layout_marginTop="4dp"
-                android:layout_marginEnd="3dp"
-                android:background="@drawable/bg_shield_badge"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:textColor="@color/white"
-                android:textSize="9sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="50dp"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_glass_pill"
-            android:elevation="5dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="15dp"
-            android:paddingEnd="12dp">
-
-            <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_search"
-                android:tint="@color/ink_faint" />
-
-            <EditText
-                android:id="@+id/url_bar"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:background="@null"
-                android:fontFamily="@font/inter"
-                android:hint="@string/url_hint"
-                android:imeOptions="actionGo"
-                android:importantForAutofill="no"
-                android:inputType="textUri"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:selectAllOnFocus="true"
-                android:singleLine="true"
-                android:textColor="@color/ink"
-                android:textColorHint="@color/ink_faint"
-                android:textSize="15sp" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <ProgressBar
-        android:id="@+id/progress"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:layout_marginLeft="26dp"
-        android:layout_marginRight="26dp"
-        android:max="100"
-        android:progressBackgroundTint="@android:color/transparent"
-        android:progressTint="@color/accent"
+        android:paddingBottom="10dp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:textColor="@color/white"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
         android:visibility="gone" />
 
-    <!-- The page sits like a rounded pane floating over the ambient backdrop -->
-    <FrameLayout
-        android:id="@+id/browser_container"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginLeft="10dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginRight="10dp"
-        android:layout_marginBottom="8dp"
-        android:layout_weight="1"
-        android:background="@drawable/bg_page_card"
-        android:clipToOutline="true"
-        android:elevation="6dp" />
-
-    <!-- Floating glass navigation pill -->
-    <LinearLayout
-        android:id="@+id/nav_bar"
-        android:layout_width="match_parent"
-        android:layout_height="70dp"
-        android:layout_marginLeft="14dp"
-        android:layout_marginRight="14dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_nav_bar"
-        android:baselineAligned="false"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:elevation="12dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="6dp">
-
-        <LinearLayout
-            android:id="@+id/btn_back"
-            style="@style/NavItem">
-
-            <ImageView
-                style="@style/NavIcon"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_back" />
-
-            <TextView
-                style="@style/NavLabel"
-                android:text="@string/back" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btn_forward"
-            style="@style/NavItem">
-
-            <ImageView
-                style="@style/NavIcon"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_forward" />
-
-            <TextView
-                style="@style/NavLabel"
-                android:text="@string/forward" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btn_home"
-            style="@style/NavItem">
-
-            <ImageView
-                style="@style/NavIcon"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_home" />
-
-            <TextView
-                style="@style/NavLabel"
-                android:text="@string/home" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btn_tabs"
-            style="@style/NavItem">
-
-            <ImageView
-                style="@style/NavIcon"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_tabs" />
-
-            <TextView
-                style="@style/NavLabel"
-                android:text="@string/tabs" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btn_menu"
-            style="@style/NavItem">
-
-            <ImageView
-                style="@style/NavIcon"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_menu" />
-
-            <TextView
-                style="@style/NavLabel"
-                android:text="@string/menu" />
-        </LinearLayout>
-    </LinearLayout>
-</LinearLayout>
+    <TextView
+        android:id="@+id/media_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="92dp"
+        android:background="@drawable/bg_pill_dark"
+        android:clickable="true"
+        android:elevation="10dp"
+        android:focusable="true"
+        android:fontFamily="@font/inter"
+        android:maxWidth="300dp"
+        android:paddingLeft="16dp"
+        android:paddingTop="10dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="10dp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:textColor="@color/white"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</FrameLayout>

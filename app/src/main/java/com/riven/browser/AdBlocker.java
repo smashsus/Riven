@@ -74,6 +74,9 @@ public final class AdBlocker {
     private volatile boolean enabled = true;
     private volatile int networkRuleCount = 0;
     private volatile int cosmeticRuleCount = 0;
+    private volatile int builtinRules = 0;
+    private volatile int customRules = 0;
+    private volatile int importedRules = 0;
 
     public AdBlocker(Context context, Prefs prefs) {
         this.appContext = context.getApplicationContext();
@@ -93,18 +96,38 @@ public final class AdBlocker {
             networkRuleCount = 0;
             cosmeticRuleCount = 0;
 
-            loadAsset("riven/filters.txt");
-            loadString(prefs.customFilters());
+            builtinRules = 0;
+            customRules = 0;
+            importedRules = 0;
+            if (prefs.blockBuiltin()) builtinRules = loadAsset("riven/filters.txt");
+            if (prefs.blockCustom()) {
+                String custom = prefs.customFilters();
+                if (custom != null && !custom.trim().isEmpty()) {
+                    customRules = loadSource(new ByteArrayInputStream(custom.getBytes(StandardCharsets.UTF_8)));
+                }
+            }
             File extra = new File(appContext.getFilesDir(), "extra_filters.txt");
-            if (extra.isFile() && extra.length() < 8L * 1024 * 1024) {
+            if (prefs.blockImported() && extra.isFile() && extra.length() < 8L * 1024 * 1024) {
                 try (InputStream in = new FileInputStream(extra)) {
-                    loadSource(in);
+                    importedRules = loadSource(in);
                 } catch (IOException ignored) {
                 }
             }
             enabled = prefs.adblockEnabled();
         }
     }
+
+    public boolean builtinEnabled() { return prefs.blockBuiltin(); }
+    public boolean customEnabled() { return prefs.blockCustom(); }
+    public boolean importedEnabled() { return prefs.blockImported(); }
+
+    public void setBuiltinEnabled(boolean on) { prefs.setBlockBuiltin(on); reload(); }
+    public void setCustomEnabled(boolean on) { prefs.setBlockCustom(on); reload(); }
+    public void setImportedEnabled(boolean on) { prefs.setBlockImported(on); reload(); }
+
+    public int builtinRuleCount() { return builtinRules; }
+    public int customRuleCount() { return customRules; }
+    public int importedRuleCount() { return importedRules; }
 
     public void setEnabled(boolean on) {
         enabled = on;
@@ -131,13 +154,14 @@ public final class AdBlocker {
         totalBlocked.set(0);
     }
 
-    private void loadAsset(String path) {
+    private int loadAsset(String path) {
         try {
             AssetManager am = appContext.getAssets();
             try (InputStream in = am.open(path)) {
-                loadSource(in);
+                return loadSource(in);
             }
         } catch (IOException ignored) {
+            return 0;
         }
     }
 

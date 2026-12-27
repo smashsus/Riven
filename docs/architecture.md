@@ -12,7 +12,8 @@ Riven is a single-activity Android app built directly on `android.webkit.WebView
 | `AdBlocker` | assets `filters.txt`, `SharedPreferences`, files `extra_filters.txt` | filter parsing and matching |
 | `ExtensionManager` | `filesDir/extensions/<id>/` | installed extension files + metadata |
 | `ArchiveManager` | MediaStore Downloads | ZIP extraction |
-| `MediaSniffer` | in-memory (250 items) | detected media URLs |
+| `MediaSniffer` | in-memory (250 items) | detected media URLs, per-page lookup |
+| `Downloader` | `filesDir/downloads/` staging + `downloads.json`, MediaStore `Download/Riven/` | 32-chunk downloads + history |
 | `HistoryStore` | SQLite `riven.db` | history + bookmarks |
 
 `MainActivity` reads them from `RivenApp.get()`.
@@ -24,19 +25,24 @@ WebView.loadUrl
    │
    ├─ shouldInterceptRequest (IO thread)
    │     ├─ MediaSniffer.observe(url, null, pageUrl)
+   │     ├─ detected media → mainHandler.post(updateMediaChip)
    │     ├─ main frame → pass through
    │     └─ AdBlocker.shouldBlock(url, pageUrl, false, accept)
    │            allow rules first → block rules → 204 WebResourceResponse
    │
-   ├─ onPageStarted   reset tab.blocked, show progress, update badge
+   ├─ onPageStarted   reset tab.blocked, show progress, update badge + media chip
+   ├─ onPageCommitVisible  evaluateJavascript(devtools.js)
    │
    ├─ onPageFinished
+   │     ├─ evaluateJavascript(devtools.js) (console hook, idempotent)
    │     ├─ inject translate.js + reader.js (idempotent guards)
    │     ├─ extensionManager.buildInjectionJs(url)      → evaluateJavascript
    │     ├─ adBlocker.cosmeticCss(url) + extension CSS  → one <style id="__riven_css">
+   │     ├─ updateShield / updateMediaChip inside the current tab
    │     └─ HistoryStore.addHistory on background thread
    │
-   └─ WebChromeClient: progress, title, file chooser (SAF)
+   ├─ WebChromeClient: progress, title, file chooser (SAF)
+   └─ DownloadListener → downloader.enqueue(url, fileName, mime, UA, cookie, referer)
 ```
 
 Main-frame navigations are never blocked by the network engine. The WebView's network thread calls `shouldInterceptRequest` off the UI thread; `AdBlocker` guards its indexes with a single lock and counts blocks with an `AtomicInteger`. Tab counters are incremented on the WebView thread and the badge is repainted via the main `Handler`.
@@ -59,13 +65,16 @@ Cosmetic CSS is capped at 60 KB per page; selectors longer than 500 chars and an
 
 Imported lists are stored as `filesDir/extra_filters.txt` (8 MB max) and parsed on every reload; malformed lines are skipped silently. Loading and parsing happen on the calling thread (app start or after import), which is acceptable for the starter list but noticeable with multi-megabyte EasyList imports.
 
+Each source is independently switchable via `Prefs` (`block_builtin`, `block_custom`, `block_imported`, `cosmetic_enabled`) plus the master `adblock_enabled` switch. `reload()` conditionally parses each list and records per-list rule counts (`builtinRules`, `customRules`, `importedRules`) exposed to the *Block lists & toggles* sheet; toggling a list saves the pref and reloads indexes. The counters are live counts of currently loaded rules.
+
 ## ExtensionManager
 
 Install paths:
 
-1. `installArchive(byte[])`: strips a CRX header by locating the first `PK\x03\x04`, reads the ZIP into memory with limits (200 files, 4 MB/file, 15 MB total), rejects traversal entries and writes to `filesDir/extensions/<id>/`.
+1. `installArchive(byte[])`: strips a CRX header by locating the first `PK\x03\x04`, reads the ZIP into memory with limits (400 files, 8 MB/file, 30 MB total), rejects traversal entries and writes to `filesDir/extensions/<id>/`.
 2. `installUserscriptSource(...)`: parses the `==UserScript==` header and treats the script file itself as the content script.
 3. `installBundledSample()` / `installBundledUserscript()`: same pipeline from assets.
+4. `installFromChromeWebStore(id)`: `extractStoreId` accepts a Chrome Web Store URL or a bare 32-char `[a-p]` ID; downloads the CRX from `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=124.0.0.0&acceptformat=crx2,crx3&x=id%3D<id>%26uc` (40 MB cap, `Accept-Encoding: identity`), then calls `installArchive`. Installed extensions record `defaultLocale`; the display name is resolved by `localize()` from `_locales/<default>/messages.json` when the manifest uses `__MSG_key__`.
 
 Manifest parsing reads `name`, `version`, `description`, `manifest_version` and `content_scripts[].{matches,js,css,run_at}`. Match patterns are compiled to Java regexes: scheme wildcard, `*.domain` subdomain wildcard, port tolerant, glob path.
 
@@ -77,7 +86,27 @@ All content scripts currently run at page-finish time regardless of declared `ru
 
 Flow: menu → language → `window.__rivenTranslatePage(lang)` → script collects visible text nodes (max 90, 2–1200 chars, skips code/pre/form/editable/non-Latin-only nodes, deduplicates text) → `RivenNative.translate(reqId, lang, textsJson)` → `RivenBridge` spawns a daemon thread, calls `TranslationManager.translate` per unique text against `translate.googleapis.com/translate_a/single`, then posts `window.__rivenTranslateResult(reqId, resultsJson)` back. The page script replaces occurrences in original nodes and saves originals for restore.
 
-The bridge is the only JavaScript interface exposed to web content, and it exposes only `translate` and `version`. Note that any page can call `RivenNative.translate` to send arbitrary text to the translation endpoint; treat it as a network oracle, not a secret-bearing API.
+The bridge is the only JavaScript interface exposed to web content, and it exposes `translate`, `search` (ignored unless the active tab is the home page), `log` (console capture for DevTools) and `version`. Note that any page can call `RivenNative.translate` to send arbitrary text to the translation endpoint and `log` to add lines to its tab's DevTools buffer; treat the bridge as public, not secret-bearing.
+
+## Downloader
+
+`Downloader` (singleton on `RivenApp`) replaces the system DownloadManager:
+
+- `enqueue(url, fileName, mime, userAgent, cookie, referer)` creates an `Entry` (status queued), saves history to `filesDir/downloads/downloads.json` and starts a worker on a per-entry thread.
+- **Probe**: sends `GET` with `Range: bytes=0-0`. `206` → parse total from `Content-Range`, ranged mode; `200` → single-stream mode reusing that response; `416` → empty-range/single fallback.
+- **Ranged mode**: splits `[0, total)` into up to `CHUNKS = 32` contiguous ranges across a fixed thread pool; each worker retries up to 3 times with a fresh connection and writes with positional `FileChannel.write(ByteBuffer, position)` into `filesDir/downloads/<id>.part`, guarded by a shared lock for the downloaded-bytes counter. Any chunk failure cancels the others and fails the entry.
+- **Single-stream mode**: one connection streams sequentially into the part file; used when Range is unsupported, length is unknown, or the file is tiny (below 2 × 32 KB).
+- **Redirects**: `openFollowing` follows up to 8 redirects manually (`setInstanceFollowRedirects(false)`), setting UA/Cookie/Referer/Range on every hop so headers survive cross-host redirects.
+- **Publish**: on completion the staged file is inserted into MediaStore `Downloads` with `RELATIVE_PATH=Download/Riven/`, `IS_PENDING=1`, copied, then `IS_PENDING=0` cleared. Failure/cancel deletes the staging file.
+- **Cancel / delete**: `cancel(entry)` sets the flag and disconnects every active connection in `entry.active`; `remove(entry)` also deletes the MediaStore row and any staging file.
+
+The Downloads sheet (`showDownloadsDialog`) is a directory browser: it queries MediaStore `Downloads` for `RELATIVE_PATH LIKE 'Download/Riven/%'` and reconstructs folders from the path prefixes, with an Up row and a folder stack. Active transfers are listed above the folder with progress bar, chunk/byte meta and Cancel. A `Downloader.Listener` on `MainActivity` refreshes the chip, sheet rows and directory cache as entries progress; finished downloads show a completion toast.
+
+## DevTools
+
+`WebView.setWebContentsDebuggingEnabled(prefs.devtoolsEnabled())` is applied at startup, on every new WebView and when the Settings toggle changes. `devtools.js` wraps `console.log/info/warn/error/debug`, `window.onerror` and `unhandledrejection`, formatting arguments (Errors use their stack, objects are `JSON.stringify`'d, capped at 2000 chars) and calling `RivenNative.log(level, text)`. `RivenBridge.log` posts to `MainActivity.onConsoleLog`, which appends `[level] msg` to the owning tab's `logs` (max 300 entries) and live-refreshes the DevTools sheet if it is open.
+
+The in-app DevTools sheet shows a status line (remote debugging on/off + how to attach Chrome), a scrollable monospace console, a prompt that `evaluateJavascript`s input in the tab and logs the returned value (`› js` / `← result`), Clear and Close. It is a console/evaluator only; DOM, sources and network inspection require desktop Chrome over `chrome://inspect` with remote debugging enabled.
 
 ## ArchiveManager
 
@@ -96,22 +125,27 @@ history(id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, title TEXT, ts 
 bookmarks(url TEXT PRIMARY KEY, title TEXT, ts INTEGER NOT NULL)
 ```
 
-Only `http`/`https` URLs are stored. `Prefs` holds adblock/cosmetic toggles, search engine index, last translate language, per-extension enable flags and custom filters.
+Only `http`/`https` URLs are stored. `Prefs` holds adblock/cosmetic toggles, per-list switches (`block_builtin`, `block_custom`, `block_imported`), search engine index, last translate language, per-extension enable flags, custom filters and the `devtools` toggle.
+
+## Media auto-detection
+
+`MediaSniffer.observe(url, mime, pageUrl)` runs in `shouldInterceptRequest` and records candidates (HLS `.m3u8`, DASH `.mpd`, direct video/audio, playlist lookalikes) tagged with the page URL. `countForPage(pageUrl)` returns matching items by URL or same host. `MainActivity.updateMediaChip()` shows the floating `media_chip` above the nav bar when the current tab's page has at least one item; it is refreshed on tab select, page start/finish, each detected media request and on Clear. Tapping the chip opens the detected media list (download / copy URL / open), so there is no permanent "media sniffer" feature card; the Menu still exposes *Detected media* as an explicit entry.
 
 ## UI
 
-A single `activity_main.xml` in the Liquid Glass style (see `docs/design.md`): root ambient backdrop, floating header with a circular shields button and a glass URL pill, thin progress bar, the WebView inside a rounded white pane, and a floating 70 dp glass nav pill with five icon+label items (Back, Forward, Home, Tabs, Menu). Home is the only nav item that receives the selected pill; Back/Forward dim when unavailable.
+A single `activity_main.xml` in the Liquid Glass style (see `docs/design.md`): a `FrameLayout` root holding a vertical `LinearLayout` (floating header with circular shields button, glass URL pill, circular new-tab (+) and extensions (puzzle) buttons with an installed-count badge; thin progress bar; WebView inside a rounded white pane; floating 70 dp glass nav pill with Back, Forward, Home, Tabs, Menu), plus two overlay pills above the nav bar: `download_chip` and `media_chip` (both hidden by default). Home is the only nav item that receives the selected pill; Back/Forward dim when unavailable; the Tabs label shows the tab count when > 1.
+
+The top-bar **+** calls `createTab(null, true)`; the **puzzle** calls `showExtensionsDialog()`. The Tabs button opens the thumbnail preview rail (`captureTabPreview` scales `WebView.capturePicture()` onto a white bitmap). The Extensions sheet's *Add extension* leads to Chrome Web Store install, file import or bundled samples.
 
 All feature menus use `GlassDialog.Builder` instead of `AlertDialog`: a rounded translucent panel with a bold title, optional message/custom view, scrollable rows and pill actions. The builder implements only the methods Riven calls (`setTitle`, `setMessage`, `setItems`, `setSingleChoiceItems`, `setView`, `setPositive/Negative/NeutralButton`, `show`), so MainActivity code stays almost identical to the framework dialog version. Three-action dialogs stack their buttons; one or two actions sit in a row.
 
-The home page is a static HTML dashboard with a tiny JS layer talking to `RivenNative`:
+The home page is a minimal static HTML start page — ambient backdrop, "New tab" eyebrow, oversized Riven wordmark and one glass search pill. Its only JS is the pill submit handler, which calls `RivenNative.search(query)`:
 
-- `stats()` → JSON `{blocked, rules, cosmetic, extensions, shields, version}` rendered into the stats strip and Shields card subtitle.
-- `open(action)` → opens a native sheet, but only while the current tab is the home page.
 - `search(query)` → routes through the omnibox normaliser and chosen search engine, only from the home page.
 - `translate(reqId, lang, textsJson)` → the existing translation bridge.
+- `log(level, message)` → tab console buffer for DevTools.
 
-Because WebView has no isolated worlds, injected scripts still share the page's main world. `open`/`search` are gated on the active tab being home; `stats` is read-only and safe for any page to call.
+The old dashboard `open(action)` and `stats()` bridge methods were removed along with the dashboard content; navigation and tools live in native chrome instead.
 
 ## Build
 

@@ -67,6 +67,20 @@ public final class MediaSniffer {
         }
     }
 
+    /** Number of detected streams belonging to the given page (same URL or same host). */
+    public int countForPage(String pageUrl) {
+        if (pageUrl == null || pageUrl.isEmpty()) return 0;
+        String host = UrlUtils.host(pageUrl);
+        int count = 0;
+        synchronized (items) {
+            for (Item it : items) {
+                if (pageUrl.equals(it.pageUrl)) count++;
+                else if (!host.isEmpty() && host.equals(UrlUtils.host(it.pageUrl))) count++;
+            }
+        }
+        return count;
+    }
+
     public void clear() {
         seen.clear();
         items.clear();

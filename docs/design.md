@@ -34,13 +34,14 @@ Depth comes from two sources only: wide, low-opacity shadows under floating pane
 
 ```
 ┌──────────────────────────────────────────┐
-│  (shield)  [ 🔍  Search or enter URL   ] │  floating 48 dp circle + 50 dp pill
+│ (shield) [🔍 URL                  ] (+) (🧩) │  circles 42 dp + glass URL pill
 │           ────────────────────────       │  thin accent progress
 │  ╭────────────────────────────────────╮  │
 │  │                                    │  │  WebView in a 28 dp rounded white pane
 │  │              page                  │  │  floating over the ambient backdrop
 │  │                                    │  │
 │  ╰────────────────────────────────────╯  │
+│            [ ▶ 2 media streams ]         │  floating dark pill (auto media / download)
 │  ╭────────────────────────────────────╮  │
 │  │  ‹     ›     ⌂     ⊞     ≡         │  │  floating 70 dp glass navigation pill
 │  │ Back  Fwd  Home  Tabs  Menu        │  │  selected item gets a brighter inner pill
@@ -50,9 +51,12 @@ Depth comes from two sources only: wide, low-opacity shadows under floating pane
 
 - **Shields button**: circular glass. The shield outline turns accent and a small accent badge appears when trackers are blocked on the current page; it goes faint when blocking is off.
 - **URL pill**: search glyph, borderless Inter input, `actionGo` keyboard action.
+- **New-tab (+) circle**: `bg_shield_button.xml` glass circle with `ic_add`; top-right of the URL pill.
+- **Extensions (puzzle) circle**: same glass circle with `ic_extensions` and an accent installed-count badge (hidden at zero).
 - **Page pane**: `bg_page_card.xml`, 28 dp radius, clipped via `clipToOutline`, 6 dp elevation, 10 dp side margins.
-- **Nav bar**: `bg_nav_bar.xml` (strong glass, 36 dp radius, 12 dp elevation). Five items in `bg_nav_item.xml`; the selected item gets `bg_nav_active.xml` (a brighter inner pill) and an accent icon.
+- **Nav bar**: `bg_nav_bar.xml` (strong glass, 36 dp radius, 12 dp elevation). Five items in `bg_nav_item.xml`; the selected item gets `bg_nav_active.xml` (a brighter inner pill) and an accent icon. The Tabs label gains the tab count while more than one tab is open.
 - **Home pane** is the only place where Home gets the selected pill; Back/Forward dim to 38% when they have nothing to do.
+- **Floating overlay pills** (`bg_pill_dark.xml`, white 12.5 sp bold text): `media_chip` (92 dp from bottom, above the nav bar) appears only when the current page has detected streams; `download_chip` (136 dp) shows the lead active download's percent, filename and chunk count. They are hidden by default and sit centered over the page pane.
 
 ## Dialogs
 
@@ -65,16 +69,23 @@ Native `AlertDialog` is replaced by `GlassDialog`, a small builder that mirrors 
 
 ## Home page
 
-`home.html` reproduces the compositions seen in Square's screens:
+`home.html` is intentionally a **clean start page**, not a dashboard:
 
-1. **Ambient backdrop** — peach, lilac, cyan and rose blobs blurred 64 px behind everything.
-2. **Editorial header** — "PRIVATE BY DEFAULT" eyebrow, oversized "Riven" wordmark, one-line lede.
-3. **Glass search pill** — 64 dp tall, translucent white with blur/saturation, dark circular arrow button. Submitting calls `RivenNative.search()` so the chosen search engine is respected.
-4. **Stats strip** — three cells (Blocked / Rules / Extensions) read live from `RivenNative.stats()`.
-5. **Quick access rail** — horizontal snap-scrolling card covers with saturated pastel gradients, large monogram, title and host, in the spirit of Square's Radio cards.
-6. **Tools grid** — two-column glass cards with tinted rounded icon chips (Shields, Extensions, ZIP extractor, Media sniffer, History, Bookmarks). Each calls `RivenNative.open(action)` and opens the matching native sheet.
+1. **Ambient backdrop** — peach, lilac and cyan blobs blurred 72 px behind everything.
+2. **Minimal editorial header** — "NEW TAB" eyebrow and an oversized "Riven" wordmark (clamped 52–78 px, weight 800, tight tracking). Nothing else.
+3. **Glass search pill** — one 64 dp pill: search glyph, borderless Inter input, dark circular arrow button. Submitting calls `RivenNative.search()` so the chosen search engine is respected.
 
-Without `RivenNative` (desktop preview), the page degrades to a plain Google search form.
+There are no stats, quick-access cards or tool cards on the page; everything else lives in the top bar, bottom nav pill and menu. Without `RivenNative` (desktop preview), the pill degrades to a plain GET search form.
+
+## Tab preview rail
+
+The Tabs button opens a `GlassDialog` whose custom view is a horizontal `HorizontalScrollView` rail of cards (`bg_tab_card.xml`, active `bg_tab_card_active.xml` with accent stroke, 22 dp radius, 146 dp wide):
+
+- **Preview** — `bg_preview.xml` 16 dp rounded frame holding a white-backed bitmap captured from `WebView.capturePicture()` (scaled to card width, clipped via `clipToOutline`), with a 24 dp dark circular `×` button (`bg_close_circle.xml`) overlaid top-right.
+- **Title / host** — 13 sp bold single-line title and 10.5 sp soft host (or "New tab" / "Riven start" for the start page).
+- **"+" card** — `bg_newtab_card.xml`, dashed hairline outline, big + and "New tab" label, opens a fresh tab and dismisses the rail.
+
+Tapping a card selects that tab and dismisses; closing the only tab opens a fresh start page.
 
 ## In-page overlays
 
