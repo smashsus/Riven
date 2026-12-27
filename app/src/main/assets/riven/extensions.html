@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Extensions</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('fonts/inter.ttf') format('truetype');
+    font-weight: 100 900; font-style: normal; font-display: swap;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: #fff; color: #1D1D1F;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 12px 14px 44px;
+    user-select: none; -webkit-user-select: none;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .top h1 { margin: 0; font-size: 25px; font-weight: 750; letter-spacing: -.03em; }
+  .icon-btn {
+    width: 38px; height: 38px; border: 0; background: transparent; border-radius: 50%;
+    display: grid; place-items: center; color: #1D1D1F; cursor: pointer;
+  }
+  .icon-btn:active { background: #F1F1F4; }
+  .icon-btn svg { width: 21px; height: 21px; }
+  .row-line { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+  .dev-label { font-size: 13.5px; font-weight: 500; }
+  .switch {
+    position: relative; width: 40px; height: 24px; border-radius: 12px; background: #E3E3E8;
+    transition: background .18s ease; cursor: pointer; flex: none;
+  }
+  .switch::after {
+    content: ''; position: absolute; top: 2.5px; left: 2.5px; width: 19px; height: 19px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+    transition: transform .18s ease;
+  }
+  .switch.on { background: #F0516B; }
+  .switch.on::after { transform: translateX(16px); }
+  .pills { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 16px; }
+  .pill {
+    border: 1.4px solid #F0516B; color: #F0516B; background: transparent;
+    font: inherit; font-size: 12.5px; font-weight: 600; padding: 8px 15px; border-radius: 20px;
+    cursor: pointer;
+  }
+  .pill:active { background: #FCE8EC; }
+  .all-label { font-size: 12px; font-weight: 600; letter-spacing: .05em; color: #8A8A8E; margin: 4px 2px 10px; text-transform: uppercase; }
+  .card {
+    position: relative; display: flex; gap: 12px; padding: 14px 12px 12px;
+    border: 1px solid #ECECEF; border-radius: 18px; background: #fff; margin-bottom: 12px;
+  }
+  .ext-icon {
+    position: relative; width: 46px; height: 46px; flex: none; border-radius: 13px;
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 19px;
+    background: linear-gradient(145deg, #FF7B8E, #E23A56);
+  }
+  .ext-icon .badge {
+    position: absolute; right: -5px; bottom: -5px; min-width: 18px; height: 18px; padding: 0 4px;
+    border-radius: 9px; background: #1D1D1F; color: #fff; font-size: 9.5px; font-weight: 700;
+    display: grid; place-items: center; border: 2px solid #fff;
+  }
+  .body { flex: 1; min-width: 0; }
+  .name { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+  .ver { font-size: 11.5px; color: #8A8A8E; margin-left: 4px; font-weight: 500; }
+  .desc { font-size: 12.5px; line-height: 1.45; color: #55555A; margin: 4px 0 6px; white-space: pre-wrap; }
+  .meta { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; color: #8A8A8E; word-break: break-all; }
+  .inspect { font-size: 11.5px; color: #55555A; margin-top: 4px; }
+  .inspect b { font-weight: 600; color: #1D1D1F; }
+  .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .outline {
+    border: 1.3px solid #F0516B; background: transparent; color: #F0516B; font: inherit;
+    font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 16px; cursor: pointer;
+  }
+  .outline:active { background: #FCE8EC; }
+  .ghost {
+    border: 0; background: transparent; color: #1D1D1F; width: 32px; height: 32px;
+    border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  }
+  .ghost:active { background: #F1F1F4; }
+  .ghost svg { width: 18px; height: 18px; }
+  .actions .switch { margin-left: auto; }
+  .empty { text-align: center; padding: 38px 16px; color: #8A8A8E; font-size: 13px; line-height: 1.55; }
+  .empty b { display: block; color: #1D1D1F; font-size: 15px; margin-bottom: 6px; }
+  .cta {
+    display: inline-block; margin-top: 14px; padding: 10px 20px; border-radius: 20px;
+    background: #F0516B; color: #fff; font-size: 13px; font-weight: 600; border: 0; cursor: pointer;
+  }
+  .searchbar { display: none; margin-bottom: 14px; }
+  .searchbar.open { display: block; }
+  .searchbar input {
+    width: 100%; border: 0; outline: 0; background: #F4F4F6; border-radius: 14px;
+    padding: 12px 14px; font: inherit; font-size: 14px; color: #1D1D1F;
+  }
+</style>
+</head>
+<body>
+  <div class="top">
+    <h1>Extensions</h1>
+    <button class="icon-btn" id="searchToggle" aria-label="Search extensions">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.6"/><path d="M16,16 L21,21"/></svg>
+    </button>
+  </div>
+
+  <div class="searchbar" id="searchbar">
+    <input id="searchInput" type="search" placeholder="Search installed extensions" autocomplete="off">
+  </div>
+
+  <div class="row-line">
+    <span class="dev-label">Developer mode</span>
+    <span class="switch on" id="devSwitch" role="switch" aria-checked="true"></span>
+  </div>
+
+  <div class="pills">
+    <button class="pill" id="installBtn">(from .zip/.crx/.user.js)</button>
+    <button class="pill" id="updateBtn">Update</button>
+    <button class="pill" id="storeBtn">Chrome Web Store</button>
+  </div>
+
+  <div class="all-label">All extensions</div>
+  <div id="list"></div>
+
+<script>
+(function () {
+  'use strict';
+  var data = { extensions: [] };
+  var devMode = true;
+  var query = '';
+
+  function act(a, arg) {
+    if (window.RivenNative && RivenNative.pageAction) RivenNative.pageAction(a, arg == null ? '' : String(arg));
+  }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function reload() {
+    try { data = JSON.parse((window.RivenNative && RivenNative.pageData('extensions')) || '{}'); }
+    catch (e) { data = {}; }
+    if (!data.extensions) data.extensions = [];
+    render();
+  }
+  function render() {
+    var list = data.extensions.filter(function (e) {
+      if (!query) return true;
+      return (e.name + ' ' + e.description + ' ' + e.id).toLowerCase().indexOf(query) >= 0;
+    });
+    var box = $('list');
+    if (!list.length) {
+      box.innerHTML = '<div class="empty"><b>' + (data.extensions.length ? 'No matches' : 'No extensions yet') + '</b>' +
+        (data.extensions.length ? 'Try a different search.' :
+          'Install from the Chrome Web Store or sideload a .zip / .crx / .user.js file.') +
+        (data.extensions.length ? '' : '<br><button class="cta" id="emptyStore">Open Riven Extensions</button>') +
+        '</div>';
+      var cta = $('emptyStore');
+      if (cta) cta.addEventListener('click', function () { act('openInternal', 'riven://store'); });
+      return;
+    }
+    box.innerHTML = '';
+    list.forEach(function (e) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      var letter = (e.name || '?').trim().charAt(0).toUpperCase() || '?';
+      card.innerHTML =
+        '<div class="ext-icon">' + esc(letter) +
+          (e.scripts ? '<span class="badge">' + e.scripts + '</span>' : '') + '</div>' +
+        '<div class="body">' +
+          '<div><span class="name">' + esc(e.name) + '</span><span class="ver">' + esc(e.version || '') + '</span></div>' +
+          (e.description ? '<div class="desc">' + esc(e.description) + '</div>' : '') +
+          '<div class="meta">ID: ' + esc(e.id) + '</div>' +
+          '<div class="inspect">Inspect views: <b>service worker</b> (inactive)</div>' +
+          '<div class="actions">' +
+            '<button class="outline" data-a="details">Details</button>' +
+            '<button class="outline" data-a="remove">Remove</button>' +
+            '<button class="ghost" data-a="reload" aria-label="Reload extension">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20,12 A8,8 0 1,1 17.5,6.2 M20,3.6 V7.6 H16"/></svg>' +
+            '</button>' +
+            '<span class="switch' + (e.enabled ? ' on' : '') + '" data-a="toggle" role="switch" aria-checked="' + (e.enabled ? 'true' : 'false') + '"></span>' +
+          '</div>' +
+        '</div>';
+      card.querySelectorAll('[data-a]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var a = el.getAttribute('data-a');
+          if (a === 'toggle') {
+            var on = !el.classList.contains('on');
+            el.classList.toggle('on', on);
+            el.setAttribute('aria-checked', on ? 'true' : 'false');
+            act('extToggle', e.id);
+            setTimeout(reload, 100);
+          } else if (a === 'remove') {
+            act('extRemove', e.id);
+            setTimeout(reload, 150);
+          } else if (a === 'reload') {
+            act('toast', 'Reloaded ' + e.name + ' · scripts run on the next page load');
+          } else if (a === 'details') {
+            var d = el.closest('.card').querySelector('.desc');
+            if (d) act('toast', e.name + ' ' + e.version + ' · ' + e.id);
+          }
+        });
+      });
+      box.appendChild(card);
+    });
+  }
+
+  $('devSwitch').addEventListener('click', function () {
+    devMode = !devMode;
+    $('devSwitch').classList.toggle('on', devMode);
+    $('devSwitch').setAttribute('aria-checked', devMode ? 'true' : 'false');
+  });
+  $('installBtn').addEventListener('click', function () { act('extInstallFile'); });
+  $('updateBtn').addEventListener('click', function () { act('extUpdate'); });
+  $('storeBtn').addEventListener('click', function () { act('openInternal', 'riven://store'); });
+  $('searchToggle').addEventListener('click', function () {
+    $('searchbar').classList.toggle('open');
+    if ($('searchbar').classList.contains('open')) $('searchInput').focus();
+    else { $('searchInput').value = ''; query = ''; render(); }
+  });
+  $('searchInput').addEventListener('input', function () {
+    query = $('searchInput').value.trim().toLowerCase();
+    render();
+  });
+
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) reload(); });
+  window.__rivenRefresh = reload;
+  reload();
+})();
+</script>
+</body>
+</html>

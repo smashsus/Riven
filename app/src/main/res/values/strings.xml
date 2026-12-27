@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Riven</string>
-    <string name="url_hint">Search the web or enter a URL</string>
-    <string name="url_hint_private">Search privately or enter a URL</string>
+    <string name="url_hint">Search or type URL</string>
+    <string name="url_hint_private">Search privately or type URL</string>
     <string name="back">Back</string>
     <string name="forward">Forward</string>
     <string name="home">Home</string>
@@ -12,4 +12,5 @@
     <string name="shield_description">Riven Shields</string>
     <string name="new_tab">New tab</string>
     <string name="extensions">Extensions</string>
+    <string name="refresh">Refresh</string>
 </resources>

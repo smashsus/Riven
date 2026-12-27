@@ -112,3 +112,18 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 | Autofill / passwords | Chromium + GMS | **Native spec** — WebView autofill only |
 | Proxy settings | Chromium | **Native spec** |
 | Ad-block debug info | `brave://adblock`-style pages | **Partial** — Shields dialog shows rule counts and session blocks |
+
+
+## 0.4.0 — reference UI + in-app store (implemented)
+
+| Screen | Status | Notes |
+|---|---|---|
+| Home (dark mountain/starfield, giant wordmark, shortcut grid, tune button, chevron) | Done | `home.html`; 4 wallpapers; shortcuts = bookmarks or defaults |
+| Engine selection dropdown (logo/name/domain/check) | Done | Native `showEnginePopup()` from tune button / lead pill on home |
+| Bottom-sheet menu (4 tiles, default-browser row, passwords, settings, extras, 5-icon pill) | Done | Native `showMenu()` with rounded sheet + pill |
+| Settings full-screen (3 sections, grouped cards) | Done | `riven://settings`; wired to real prefs, block lists, passwords, clear data, default browser, invite |
+| Riven Extensions store (grid, search, install) | Done | `riven://store` + `WebStore` live CWS search/detail/CRX install |
+| Extension manager (`riven://extensions`) | Done | `extensions.html`: toggle/remove/file install/search; Update shows honest notice (reinstall from store) |
+| DevTools full tab (`devtools://`) | Done (subset) | Console live + eval, Elements snapshot, Network timings, Application storage, Security info; Lighthouse/Sources/Performance/Memory placeholders |
+| Linux VM engine instead of Android WebView | **Not implemented** | Engine plan documented in `docs/architecture.md#engine-plan--linux-vm`; requires external rootfs/Chromium download pipeline |
+| Native `chrome.storage` sync / extension service workers | Not implemented | Extension API shim remains content-script oriented |

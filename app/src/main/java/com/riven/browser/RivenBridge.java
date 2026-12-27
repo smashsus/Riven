@@ -7,11 +7,15 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.lang.ref.WeakReference;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * JS bridge exposed to pages as window.RivenNative.
- * Translation, new-tab search and console logging only; no file or navigation access
- * from arbitrary content (search is ignored unless the new-tab page is active).
+ *
+ * Only Riven's bundled pages (file:///android_asset/riven/*) may read page data
+ * or invoke actions; MainActivity verifies the bridge page URL on the UI thread.
  */
 public final class RivenBridge {
     private final WeakReference<WebView> webView;
@@ -19,7 +23,7 @@ public final class RivenBridge {
 
     public RivenBridge(WebView webView, MainActivity activity) {
         this.webView = new WeakReference<>(webView);
-        this.activity = new WeakReference<>(activity);
+        this.activity = activity == null ? null : new WeakReference<>(activity);
     }
 
     @JavascriptInterface
@@ -54,22 +58,56 @@ public final class RivenBridge {
 
     @JavascriptInterface
     public void search(final String query) {
-        final MainActivity a = activity.get();
+        final MainActivity a = activity == null ? null : activity.get();
         if (a == null) return;
         a.runOnUiThread(() -> a.searchFromHome(query));
     }
 
-    /** Console capture for the in-app DevTools sheet. */
+    /** Console capture for the in-app DevTools page. */
     @JavascriptInterface
     public void log(final String level, final String message) {
-        final MainActivity a = activity.get();
+        final MainActivity a = activity == null ? null : activity.get();
         final WebView view = webView.get();
         if (a == null || view == null) return;
         a.runOnUiThread(() -> a.onConsoleLog(view, level, message));
     }
 
+    /** Synchronous JSON snapshot used to render Riven's bundled pages. */
+    @JavascriptInterface
+    public String pageData(final String page) {
+        final MainActivity a = activity == null ? null : activity.get();
+        final WebView w = webView.get();
+        if (a == null || w == null) return "{}";
+        final AtomicReference<String> out = new AtomicReference<>("{}");
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            return a.pageData(w, page);
+        }
+        final CountDownLatch latch = new CountDownLatch(1);
+        a.runOnUiThread(() -> {
+            try {
+                out.set(a.pageData(w, page));
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await(2, TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+        return out.get();
+    }
+
+    /** Asynchronous action invocation from a bundled page. */
+    @JavascriptInterface
+    public void pageAction(final String action, final String arg) {
+        final MainActivity a = activity == null ? null : activity.get();
+        final WebView w = webView.get();
+        if (a == null || w == null) return;
+        a.runOnUiThread(() -> a.pageAction(w, action, arg == null ? "" : arg));
+    }
+
     @JavascriptInterface
     public String version() {
-        return "0.3.0";
+        return "0.4.0";
     }
 }

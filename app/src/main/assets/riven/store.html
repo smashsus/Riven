@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Riven Extensions</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('fonts/inter.ttf') format('truetype');
+    font-weight: 100 900; font-style: normal; font-display: swap;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: #fff; color: #1D1D1F;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 10px 14px 40px;
+    user-select: none; -webkit-user-select: none;
+  }
+  .top { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+  .top h1 {
+    flex: 1; margin: 0; font-size: 23px; font-weight: 780; letter-spacing: -.035em;
+    color: #E8395A; background: linear-gradient(92deg, #F0516B, #E23A56 55%, #B9416B);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .icon-btn {
+    width: 38px; height: 38px; border: 0; background: transparent; border-radius: 50%;
+    display: grid; place-items: center; color: #1D1D1F; cursor: pointer; flex: none;
+  }
+  .icon-btn:active { background: #F1F1F4; }
+  .icon-btn svg { width: 21px; height: 21px; }
+  .search {
+    display: flex; align-items: center; gap: 9px; background: #F4F4F6; border-radius: 15px;
+    padding: 0 12px; margin-bottom: 12px;
+  }
+  .search svg { width: 18px; height: 18px; color: #8A8A8E; flex: none; }
+  .search input {
+    flex: 1; border: 0; outline: 0; background: transparent; padding: 12px 0;
+    font: inherit; font-size: 14px; color: #1D1D1F; min-width: 0;
+  }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; border: 1px solid #E6E6EA; background: #fff; color: #3A3A3E; border-radius: 16px;
+    padding: 7px 13px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer;
+  }
+  .chip.active { background: #FCE8EC; border-color: #F8B9C4; color: #D93954; }
+  .status { font-size: 11.5px; color: #8A8A8E; margin: 0 2px 10px; min-height: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 18px; column-gap: 6px; }
+  body.list-view .grid { grid-template-columns: 1fr; row-gap: 10px; }
+  .cell {
+    display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center;
+    cursor: pointer; min-width: 0;
+  }
+  .cell:active .tile { transform: scale(.94); }
+  .tile {
+    position: relative; width: 56px; height: 56px; border-radius: 15px; overflow: hidden;
+    background: linear-gradient(145deg, #F7F7F9, #ECECF1); display: grid; place-items: center;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, .07); transition: transform .12s ease; flex: none;
+  }
+  .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .tile .fallback { font-size: 22px; font-weight: 800; color: #F0516B; }
+  .cell .nm {
+    font-size: 11px; font-weight: 550; line-height: 1.25; color: #2C2C2E;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    max-width: 80px; word-break: break-word;
+  }
+  .cell .sub { display: none; font-size: 11px; color: #8A8A8E; }
+  .cell .install-mini { display: none; }
+  body.list-view .cell {
+    flex-direction: row; text-align: left; gap: 12px; padding: 8px; border: 1px solid #ECECEF;
+    border-radius: 16px; background: #fff;
+  }
+  body.list-view .tile { width: 48px; height: 48px; border-radius: 13px; }
+  body.list-view .cell .nm { -webkit-line-clamp: 2; max-width: none; font-size: 13.5px; flex: 1; }
+  body.list-view .cell .sub { display: block; font-size: 11px; color: #8A8A8E; margin-top: 2px; }
+  body.list-view .txt { flex: 1; min-width: 0; }
+  .loading { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 18px; column-gap: 6px; }
+  .skel { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .skel i {
+    width: 56px; height: 56px; border-radius: 15px; background: linear-gradient(90deg, #F1F1F4 25%, #E7E7EC 50%, #F1F1F4 75%);
+    background-size: 200% 100%; animation: sh 1.2s infinite linear;
+  }
+  .skel b { width: 52px; height: 9px; border-radius: 5px; background: #EFEFF2; }
+  @keyframes sh { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+  /* detail sheet */
+  .mask { position: fixed; inset: 0; background: rgba(0, 0, 0, .4); display: none; align-items: flex-end; z-index: 10; }
+  .mask.open { display: flex; }
+  .sheet {
+    width: 100%; max-height: 82vh; overflow-y: auto; background: #fff;
+    border-radius: 26px 26px 0 0; padding: 12px 18px 24px;
+  }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: #D8D8DD; margin: 0 auto 14px; }
+  .d-head { display: flex; gap: 14px; align-items: center; }
+  .d-head .tile { width: 64px; height: 64px; border-radius: 17px; }
+  .d-name { font-size: 18px; font-weight: 720; letter-spacing: -.02em; line-height: 1.2; }
+  .d-pub { font-size: 12px; color: #8A8A8E; margin-top: 4px; }
+  .d-desc { font-size: 13px; line-height: 1.55; color: #3A3A3E; margin: 14px 0 8px; white-space: pre-wrap; }
+  .d-meta { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: #8A8A8E; word-break: break-all; }
+  .d-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .btn-primary {
+    flex: 1; border: 0; background: #F0516B; color: #fff; font: inherit; font-size: 14.5px;
+    font-weight: 650; padding: 13px 16px; border-radius: 22px; cursor: pointer;
+  }
+  .btn-primary:active { background: #D93954; }
+  .btn-primary[disabled] { background: #F5B3BE; }
+  .btn-ghost {
+    border: 0; background: #F4F4F6; color: #1D1D1F; font: inherit; font-size: 14px; font-weight: 550;
+    padding: 13px 18px; border-radius: 22px; cursor: pointer;
+  }
+  .d-msg { font-size: 12px; margin-top: 10px; color: #8A8A8E; min-height: 16px; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <h1>Riven Extensions</h1>
+    <button class="icon-btn" id="layoutBtn" aria-label="Change layout">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5,6.5 H19.5 M4.5,12 H19.5 M4.5,17.5 H19.5 M9,4.2 V8.8 M15,9.7 V14.3 M8,15.2 V19.8"/></svg>
+    </button>
+  </div>
+
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.6"/><path d="M16,16 L21,21"/></svg>
+    <input id="q" type="search" placeholder="Search Chrome Web Store" autocomplete="off" enterkeyhint="search">
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="status" id="status">Loading extensions…</div>
+  <div class="grid" id="grid"></div>
+
+  <div class="mask" id="mask">
+    <div class="sheet" id="sheet"></div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+  var CHIPS = [
+    { label: 'Popular', q: '' },
+    { label: 'Ad blockers', q: 'ad blocker' },
+    { label: 'Privacy', q: 'privacy vpn' },
+    { label: 'Productivity', q: 'productivity' },
+    { label: 'Developer', q: 'developer tools' },
+    { label: 'Screenshots', q: 'screenshot' },
+    { label: 'Password managers', q: 'password manager' },
+    { label: 'Media', q: 'video downloader' }
+  ];
+  var items = [];
+  var current = null;
+  var listView = false;
+  var activeChip = 0;
+  var seq = 0;
+
+  function act(a, arg) {
+    if (window.RivenNative && RivenNative.pageAction) RivenNative.pageAction(a, arg == null ? '' : String(arg));
+  }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function domainOf(icon) { return icon ? '' : ''; }
+
+  function renderChips() {
+    var box = $('chips');
+    box.innerHTML = '';
+    CHIPS.forEach(function (c, i) {
+      var b = document.createElement('button');
+      b.className = 'chip' + (i === activeChip ? ' active' : '');
+      b.textContent = c.label;
+      b.addEventListener('click', function () {
+        activeChip = i;
+        $('q').value = c.q;
+        renderChips();
+        search(c.q);
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function skeleton() {
+    var box = $('grid');
+    box.innerHTML = '';
+    for (var i = 0; i < 12; i++) {
+      var d = document.createElement('div');
+      d.className = 'skel';
+      d.innerHTML = '<i></i><b></b>';
+      box.appendChild(d);
+    }
+  }
+
+  function search(q) {
+    seq++;
+    skeleton();
+    $('status').textContent = q ? 'Searching the Chrome Web Store for “' + q + '”…' : 'Loading popular extensions…';
+    act('storeSearch', q);
+  }
+
+  function tileHtml(it, cls) {
+    var letter = (it.name || '?').trim().charAt(0).toUpperCase() || '?';
+    var img = it.icon
+      ? '<img src="' + esc(it.icon) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">'
+      : '';
+    return '<span class="tile' + (cls ? ' ' + cls : '') + '"><span class="fallback">' + esc(letter) + '</span>' + img + '</span>';
+  }
+
+  function renderResults(payload) {
+    var box = $('grid');
+    if (payload && payload.error) {
+      box.innerHTML = '';
+      $('status').textContent = 'Chrome Web Store unreachable: ' + payload.error;
+      return;
+    }
+    items = (payload && payload.items) || [];
+    box.innerHTML = '';
+    if (!items.length) {
+      $('status').textContent = 'No extensions found. Try another search.';
+      return;
+    }
+    $('status').textContent = items.length + ' extensions · tap one to install';
+    items.forEach(function (it) {
+      var cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.innerHTML = tileHtml(it) +
+        '<div class="txt"><div class="nm">' + esc(it.name) + '</div>' +
+        '<div class="sub">' + esc(it.publisher || 'Chrome Web Store') +
+        (it.rating ? ' · ★ ' + esc(it.rating) : '') + '</div></div>';
+      cell.addEventListener('click', function () { openDetail(it); });
+      box.appendChild(cell);
+    });
+  }
+
+  function openDetail(it) {
+    current = it;
+    var sheet = $('sheet');
+    var letter = (it.name || '?').trim().charAt(0).toUpperCase() || '?';
+    var img = it.icon ? '<img src="' + esc(it.icon) + '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : '';
+    sheet.innerHTML =
+      '<div class="grab"></div>' +
+      '<div class="d-head"><span class="tile"><span class="fallback">' + esc(letter) + '</span>' + img + '</span>' +
+        '<div><div class="d-name">' + esc(it.name) + '</div>' +
+        '<div class="d-pub">' + esc(it.publisher || 'Chrome Web Store') + (it.rating ? ' · ★ ' + esc(it.rating) : '') + '</div></div></div>' +
+      '<div class="d-desc" id="dDesc">Loading description…</div>' +
+      '<div class="d-meta">ID: ' + esc(it.id) + '</div>' +
+      '<div class="d-actions"><button class="btn-primary" id="installBtn">Install extension</button>' +
+        '<button class="btn-ghost" id="closeBtn">Close</button></div>' +
+      '<div class="d-msg" id="dMsg"></div>';
+    $('mask').classList.add('open');
+    $('closeBtn').addEventListener('click', closeDetail);
+    $('installBtn').addEventListener('click', function () {
+      var b = $('installBtn');
+      if (b.disabled) return;
+      b.disabled = true;
+      b.textContent = 'Installing…';
+      $('dMsg').textContent = 'Fetching CRX from the Chrome Web Store…';
+      act('storeInstall', it.id);
+    });
+    act('storeDetail', JSON.stringify({ id: it.id, slug: it.slug || '', name: it.name || '', icon: it.icon || '' }));
+  }
+
+  function closeDetail() {
+    $('mask').classList.remove('open');
+    current = null;
+  }
+
+  // Callbacks from MainActivity
+  window.__rivenStoreResult = function (json) {
+    try { renderResults(JSON.parse(json)); }
+    catch (e) { $('status').textContent = 'Could not read store results.'; }
+  };
+  window.__rivenStoreDetail = function (json) {
+    var el = $('dDesc');
+    if (!el) return;
+    try {
+      var d = JSON.parse(json);
+      if (!current || d.id !== current.id) return;
+      if (d.description) el.textContent = d.description;
+      else el.textContent = 'No description available.';
+      if (d.icon && !current.icon) {
+        current.icon = d.icon;
+        var tile = document.querySelector('#sheet .tile');
+        if (tile) {
+          var im = document.createElement('img');
+          im.src = d.icon; im.referrerPolicy = 'no-referrer';
+          im.onerror = function () { im.style.display = 'none'; };
+          tile.appendChild(im);
+        }
+      }
+    } catch (e) { el.textContent = 'No description available.'; }
+  };
+  window.__rivenStoreInstalled = function (ok, msg) {
+    var b = $('installBtn'), m = $('dMsg');
+    if (b) {
+      b.disabled = false;
+      b.textContent = ok ? 'Installed ✓' : 'Install extension';
+    }
+    if (m) {
+      m.textContent = msg || (ok ? 'Installed' : 'Install failed');
+      m.style.color = ok ? '#1F9D55' : '#D93954';
+    }
+  };
+
+  $('q').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('q').blur();
+      activeChip = -1;
+      renderChips();
+      search($('q').value.trim());
+    }
+  });
+  $('layoutBtn').addEventListener('click', function () {
+    listView = !listView;
+    document.body.classList.toggle('list-view', listView);
+  });
+  $('mask').addEventListener('click', function (e) { if (e.target === $('mask')) closeDetail(); });
+
+  renderChips();
+  var params = new URLSearchParams(location.search || '');
+  var initial = (params.get('q') || '').trim();
+  if (initial) { $('q').value = initial; activeChip = -1; renderChips(); }
+  search(initial);
+})();
+</script>
+</body>
+</html>

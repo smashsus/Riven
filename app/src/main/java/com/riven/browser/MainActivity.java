@@ -15,6 +15,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Picture;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -26,6 +28,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.webkit.CookieManager;
@@ -50,6 +53,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -123,13 +127,16 @@ public class MainActivity extends Activity {
     private ImageView urlIcon;
     private EditText urlBar;
     private ProgressBar progress;
-    private ImageView shieldIcon;
     private TextView shieldBadge;
-    private TextView extBadge;
     private TextView mediaChip;
     private TextView downloadChip;
-    private TextView tabsLabel;
+    private TextView engineBadge;
+    private TextView tabCount;
     private FrameLayout container;
+
+    // Internal pages (riven://, devtools://) and DevTools targets.
+    private final Map<WebView, WebView> devtoolsTargets = new ConcurrentHashMap<>();
+    private boolean settingsPageReturnToHome;
 
     // Fullscreen / immersive state
     private boolean immersive;
@@ -178,12 +185,11 @@ public class MainActivity extends Activity {
         urlIcon = findViewById(R.id.url_icon);
         urlBar = findViewById(R.id.url_bar);
         progress = findViewById(R.id.progress);
-        shieldIcon = findViewById(R.id.shield_icon);
         shieldBadge = findViewById(R.id.shield_badge);
-        extBadge = findViewById(R.id.ext_badge);
         mediaChip = findViewById(R.id.media_chip);
         downloadChip = findViewById(R.id.download_chip);
-        tabsLabel = findViewById(R.id.tabs_label);
+        engineBadge = findViewById(R.id.engine_badge);
+        tabCount = findViewById(R.id.tab_count);
         container = findViewById(R.id.browser_container);
         setupWindowChrome();
 
@@ -224,20 +230,24 @@ public class MainActivity extends Activity {
             if (current != null && current.web.canGoForward()) current.web.goForward();
         });
         findViewById(R.id.btn_home).setOnClickListener(v -> loadHome(current));
-        findViewById(R.id.btn_tabs).setOnClickListener(v -> showTabsDialog());
-        findViewById(R.id.btn_menu).setOnClickListener(v -> {
+        findViewById(R.id.btn_refresh).setOnClickListener(v -> {
+            if (current != null) current.web.reload();
+        });
+        findViewById(R.id.btn_extensions_bottom).setOnClickListener(v -> openInternal("riven://extensions"));
+        findViewById(R.id.tab_count).setOnClickListener(v -> showTabsDialog());
+        View kebab = findViewById(R.id.btn_kebab);
+        kebab.setOnClickListener(v -> {
             updateNavState();
             showMenu();
         });
-        findViewById(R.id.shield_button).setOnClickListener(v -> showShieldsDialog());
-        View newTabBtn = findViewById(R.id.btn_new_tab);
-        newTabBtn.setOnClickListener(v -> createTab(null, true));
-        newTabBtn.setOnLongClickListener(v -> {
-            createTab(null, true, true);
-            toast("New private tab");
-            return true;
+        findViewById(R.id.lead_btn).setOnClickListener(v -> {
+            if (current != null && isHome(current.url)) {
+                showEnginePopup();
+            } else {
+                showShieldsDialog();
+            }
         });
-        findViewById(R.id.btn_extensions).setOnClickListener(v -> showExtensionsDialog());
+        findViewById(R.id.btn_extensions).setOnClickListener(v -> openInternal("riven://extensions"));
         mediaChip.setOnClickListener(v -> showMediaDialog());
         downloadChip.setOnClickListener(v -> showDownloadsDialog());
 
@@ -272,8 +282,8 @@ public class MainActivity extends Activity {
     private void updateChromeMode() {
         boolean hidden = immersive || fullscreenView != null;
         int vis = hidden ? View.GONE : View.VISIBLE;
-        topBar.setVisibility(vis);
-        navBar.setVisibility(vis);
+        topBar.setVisibility(hidden || (current != null && isFullPage(current.url)) ? View.GONE : View.VISIBLE);
+        navBar.setVisibility(hidden || current == null || isInternal(current.url) ? View.GONE : View.VISIBLE);
         if (hidden) {
             progress.setVisibility(View.GONE);
             mediaChip.setVisibility(View.GONE);
@@ -288,9 +298,7 @@ public class MainActivity extends Activity {
         if (hidden) {
             getWindow().getDecorView().setSystemUiVisibility(IMMERSIVE_FLAGS);
         } else {
-            getWindow().setStatusBarColor(getColor(R.color.page));
-            getWindow().setNavigationBarColor(getColor(R.color.page));
-            getWindow().getDecorView().setSystemUiVisibility(BASE_UI_FLAGS);
+            applyPageTheme(current != null ? current.url : null);
         }
         rootLayout.requestApplyInsets();
         rootLayout.requestLayout();
@@ -348,9 +356,9 @@ public class MainActivity extends Activity {
         if (current != null && current != tab) current.web.setVisibility(View.GONE);
         current = tab;
         tab.web.setVisibility(View.VISIBLE);
-        boolean home = isHome(tab.url);
-        urlBar.setText(home ? "" : tab.url);
-        progress.setVisibility(tab.web.getProgress() < 100 ? View.VISIBLE : View.GONE);
+        boolean internal = isInternal(tab.url);
+        urlBar.setText(internal ? "" : tab.url);
+        progress.setVisibility(tab.web.getProgress() < 100 && !internal ? View.VISIBLE : View.GONE);
         progress.setProgress(tab.web.getProgress());
         applyTabChrome(tab);
         updateShield();
@@ -362,27 +370,29 @@ public class MainActivity extends Activity {
     private void applyTabChrome(Tab tab) {
         boolean priv = tab != null && tab.incognito;
         if (urlPill != null) {
-            urlPill.setBackgroundResource(priv ? R.drawable.bg_pill_dark : R.drawable.bg_glass_pill);
+            urlPill.setBackgroundResource(priv ? R.drawable.bg_url_pill_private : R.drawable.bg_url_pill);
         }
         int ink = getColor(R.color.ink);
         int white = Color.WHITE;
         int hintPriv = Color.parseColor("#B3FFFFFF");
         urlBar.setTextColor(priv ? white : ink);
-        urlBar.setHintTextColor(priv ? hintPriv : getColor(R.color.ink_faint));
+        urlBar.setHintTextColor(priv ? hintPriv : getColor(R.color.ink_soft));
         urlBar.setHint(priv ? getString(R.string.url_hint_private) : getString(R.string.url_hint));
         if (urlIcon != null) {
-            urlIcon.setImageTintList(ColorStateList.valueOf(priv ? hintPriv : getColor(R.color.ink_faint)));
+            urlIcon.setImageTintList(ColorStateList.valueOf(priv ? hintPriv : getColor(R.color.ink)));
         }
-        if (current == tab && isHome(tab.url)) urlBar.setText("");
+        if (current == tab && isInternal(tab.url)) urlBar.setText("");
         updateTabCountLabel();
+        if (current == tab) applyPageTheme(tab.url);
     }
 
     private void updateNavState() {
-        boolean home = current != null && isHome(current.url);
+        boolean internal = current == null || isInternal(current.url);
+        if (navBar != null && !immersive && fullscreenView == null) {
+            navBar.setVisibility(internal ? View.GONE : View.VISIBLE);
+        }
         View homeBtn = findViewById(R.id.btn_home);
-        if (homeBtn != null) homeBtn.setSelected(home);
-        View tabsBtn = findViewById(R.id.btn_tabs);
-        if (tabsBtn != null) tabsBtn.setSelected(false);
+        if (homeBtn != null) homeBtn.setSelected(current != null && isHome(current.url));
         boolean canBack = current != null && current.web.canGoBack();
         boolean canForward = current != null && current.web.canGoForward();
         View back = findViewById(R.id.btn_back);
@@ -474,7 +484,64 @@ public class MainActivity extends Activity {
     }
 
     private boolean isHome(String url) {
-        return url == null || url.startsWith("file:///android_asset/");
+        return url == null || url.isEmpty() || url.equals(UrlUtils.HOME_URL);
+    }
+
+    /** True for pages bundled by Riven: home, settings, store, extensions, devtools. */
+    private boolean isInternal(String url) {
+        if (url == null) return true;
+        return url.equals(UrlUtils.HOME_URL) || url.startsWith("file:///android_asset/riven/")
+                || url.startsWith("riven://") || url.startsWith("devtools://");
+    }
+
+    /** Pages that fill the window without the floating browser pill. */
+    private boolean isFullPage(String url) {
+        return url != null && (url.contains("assets/riven/settings.html")
+                || url.contains("assets/riven/store.html")
+                || url.contains("assets/riven/devtools.html"));
+    }
+
+    /** Tints system bars and root background to match the current page. */
+    @SuppressWarnings("deprecation")
+    private void applyPageTheme(String url) {
+        if (immersive || fullscreenView != null) return;
+        boolean dark = isHome(url);
+        int bg = dark ? Color.parseColor("#030814") : getColor(R.color.page);
+        if (rootLayout != null) rootLayout.setBackgroundColor(bg);
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        int flags = dark
+                ? (BASE_UI_FLAGS & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+                : BASE_UI_FLAGS;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+        if (topBar != null) topBar.setVisibility(isFullPage(url) ? View.GONE : View.VISIBLE);
+    }
+
+    /** Maps riven:// and devtools:// pseudo-URLs to bundled asset pages. */
+    private String resolveUrl(String raw) {
+        if (raw == null) return UrlUtils.HOME_URL;
+        String u = raw.trim();
+        if (u.startsWith("riven://")) {
+            String rest = u.substring("riven://".length());
+            String host = rest;
+            int q = rest.indexOf('?');
+            String query = q >= 0 ? rest.substring(q) : "";
+            if (q >= 0) host = rest.substring(0, q);
+            int slash = host.indexOf('/');
+            if (slash >= 0) {
+                query = host.substring(slash) + query;
+                host = host.substring(0, slash);
+            }
+            host = host.toLowerCase(Locale.US);
+            if (host.equals("settings")) return "file:///android_asset/riven/settings.html" + query;
+            if (host.equals("extensions")) return "file:///android_asset/riven/extensions.html" + query;
+            if (host.equals("store")) return "file:///android_asset/riven/store.html" + query;
+            return UrlUtils.HOME_URL;
+        }
+        if (u.startsWith("devtools://")) {
+            return "file:///android_asset/riven/devtools.html";
+        }
+        return u;
     }
 
     private void loadHome(Tab tab) {
@@ -483,7 +550,13 @@ public class MainActivity extends Activity {
         tab.web.loadUrl(UrlUtils.HOME_URL);
     }
 
-    private void openUrlInCurrent(String url) {
+    /** Opens a riven:// page in the current tab. */
+    private void openInternal(String url) {
+        openUrlInCurrent(resolveUrl(url));
+    }
+
+    private void openUrlInCurrent(String rawUrl) {
+        String url = resolveUrl(rawUrl);
         if (current == null) {
             createTab(url, true);
         } else {
@@ -492,7 +565,12 @@ public class MainActivity extends Activity {
     }
 
     private void navigateFromOmnibox(String raw) {
-        String url = SearchEngines.normalizeInput(prefs, raw);
+        String trimmed = raw == null ? "" : raw.trim();
+        if (trimmed.startsWith("riven://") || trimmed.startsWith("devtools://")) {
+            openUrlInCurrent(trimmed);
+            return;
+        }
+        String url = SearchEngines.normalizeInput(prefs, trimmed);
         openUrlInCurrent(url);
     }
 
@@ -501,23 +579,22 @@ public class MainActivity extends Activity {
     }
 
     private void updateTabCountLabel() {
-        if (tabsLabel == null) return;
-        int priv = 0;
-        for (Tab t : tabs) if (t.incognito) priv++;
-        String label = tabs.size() > 1 ? "Tabs " + tabs.size() : "Tabs";
-        if (priv > 0) label += " · " + priv + " private";
-        tabsLabel.setText(label);
+        if (tabCount != null) {
+            tabCount.setText(String.valueOf(Math.max(1, tabs.size())));
+            tabCount.setSelected(current != null && current.incognito);
+        }
     }
 
     private void updateExtensionBadge() {
-        if (extBadge == null) return;
-        int count = extensionManager.list().size();
-        if (count > 0) {
-            extBadge.setText(count > 99 ? "99" : String.valueOf(count));
-            extBadge.setVisibility(View.VISIBLE);
-        } else {
-            extBadge.setVisibility(View.GONE);
-        }
+        updateEngineBadge();
+    }
+
+    /** The leading pill slot: selected engine initial on home, shield glyph on sites. */
+    private void updateEngineBadge() {
+        if (engineBadge == null) return;
+        engineBadge.setVisibility(View.GONE);
+        SearchEngines.Engine e = SearchEngines.selected(prefs);
+        engineBadge.setText(e.name == null || e.name.isEmpty() ? "G" : e.name.substring(0, 1).toUpperCase(Locale.US));
     }
 
     // ------------------------------------------------- auto media detection
@@ -575,7 +652,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " Riven/0.3");
+        s.setUserAgentString(s.getUserAgentString() + " Riven/0.4");
         if (incognito) {
             // Best-effort per-tab privacy: no form autofill, no disk cache.
             // Cookies and web storage are shared by WebView and wiped when the
@@ -613,12 +690,27 @@ public class MainActivity extends Activity {
             tab.host = UrlUtils.host(url);
             tab.blocked = 0;
             if (tab == current) {
-                urlBar.setText(isHome(url) ? "" : url);
+                boolean internal = isInternal(url);
+                urlBar.setText(internal ? "" : url);
                 progress.setProgress(0);
-                progress.setVisibility(View.VISIBLE);
+                progress.setVisibility(internal ? View.GONE : View.VISIBLE);
                 updateShield();
                 updateMediaChip();
+                updateNavState();
+                applyPageTheme(url);
             }
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (uri == null) return false;
+            String url = uri.toString();
+            if (url.startsWith("riven://") || url.startsWith("devtools://")) {
+                openInternal(resolveUrl(url));
+                return true;
+            }
+            return false;
         }
 
         @Override
@@ -634,10 +726,11 @@ public class MainActivity extends Activity {
             tab.host = UrlUtils.host(url);
             if (tab == current) {
                 progress.setVisibility(View.GONE);
-                if (!isHome(url) && !urlBar.hasFocus()) urlBar.setText(url);
+                if (!isInternal(url) && !urlBar.hasFocus()) urlBar.setText(url);
                 updateShield();
                 updateNavState();
                 updateMediaChip();
+                applyPageTheme(url);
             }
             if (UrlUtils.isHttp(url)) {
                 view.evaluateJavascript(devtoolsJs(), null);
@@ -791,11 +884,21 @@ public class MainActivity extends Activity {
     public void onConsoleLog(WebView web, String level, String message) {
         Tab tab = tabFor(web);
         if (tab == null) return;
-        if (tab.logs.size() >= 300) tab.logs.remove(0);
         String lvl = level == null || level.isEmpty() ? "log" : level;
         String msg = message == null ? "" : message;
-        tab.logs.add("[" + lvl + "] " + msg);
+        synchronized (tab.logs) {
+            if (tab.logs.size() >= 300) tab.logs.remove(0);
+            tab.logs.add("[" + lvl + "] " + msg);
+        }
         if (devtoolsShowing && tab == current) renderConsole(tab);
+        for (Map.Entry<WebView, WebView> e : devtoolsTargets.entrySet()) {
+            if (e.getValue() == web) {
+                final WebView dev = e.getKey();
+                dev.post(() -> dev.evaluateJavascript(
+                        "window.__rivenDevtoolsLog && window.__rivenDevtoolsLog("
+                                + JSONObject.quote(lvl) + "," + JSONObject.quote(msg) + ");", null));
+            }
+        }
     }
 
     private void injectPageFeatures(final Tab tab, final String url) {
@@ -890,22 +993,20 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------- shields
 
     private void updateShield() {
-        if (shieldBadge == null || shieldIcon == null) return;
+        if (urlIcon != null) {
+            boolean priv = current != null && current.incognito;
+            urlIcon.setImageResource(R.drawable.ic_shield);
+            urlIcon.setImageTintList(ColorStateList.valueOf(priv ? Color.WHITE : getColor(R.color.ink)));
+        }
+        if (shieldBadge == null) return;
         boolean on = adBlocker.isEnabled();
         int blocked = current == null ? 0 : current.blocked;
-        if (!on) {
-            shieldIcon.setImageTintList(ColorStateList.valueOf(getColor(R.color.ink_faint)));
+        if (!on || blocked <= 0) {
             shieldBadge.setVisibility(View.GONE);
             return;
         }
-        shieldIcon.setImageTintList(ColorStateList.valueOf(
-                blocked > 0 ? getColor(R.color.accent) : getColor(R.color.ink)));
-        if (blocked > 0) {
-            shieldBadge.setText(blocked > 99 ? "99" : String.valueOf(blocked));
-            shieldBadge.setVisibility(View.VISIBLE);
-        } else {
-            shieldBadge.setVisibility(View.GONE);
-        }
+        shieldBadge.setText(blocked > 99 ? "99" : String.valueOf(blocked));
+        shieldBadge.setVisibility(View.VISIBLE);
     }
 
     public void searchFromHome(String query) {
@@ -1080,15 +1181,23 @@ public class MainActivity extends Activity {
                         extensionManager.setEnabled(ext, !enabled);
                         toast(ext.name + (enabled ? " disabled" : " enabled"));
                         updateExtensionBadge();
-                        showExtensionsDialog();
+                        refreshInternalPage("extensions.html");
                     } else if (which == 1) {
                         extensionManager.uninstall(ext);
                         toast("Uninstalled " + ext.name);
                         updateExtensionBadge();
-                        showExtensionsDialog();
+                        refreshInternalPage("extensions.html");
                     }
                 })
                 .show();
+    }
+
+    private void refreshInternalPage(String asset) {
+        for (Tab t : tabs) {
+            if (t.url != null && t.url.contains("assets/riven/" + asset)) {
+                t.web.evaluateJavascript("window.__rivenRefresh && window.__rivenRefresh();", null);
+            }
+        }
     }
 
     private void installSamples() {
@@ -1099,7 +1208,7 @@ public class MainActivity extends Activity {
                 mainHandler.post(() -> {
                     updateExtensionBadge();
                     toast("Installed: " + a.name + " + " + b.name);
-                    showExtensionsDialog();
+                    refreshInternalPage("extensions.html");
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> toast("Sample install failed: " + e.getMessage()));
@@ -1136,7 +1245,7 @@ public class MainActivity extends Activity {
                 mainHandler.post(() -> {
                     updateExtensionBadge();
                     toast("Installed " + ext.name + " v" + ext.version);
-                    showExtensionsDialog();
+                    refreshInternalPage("extensions.html");
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> toast("Import failed: " + e.getMessage()));
@@ -1351,52 +1460,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ settings
 
     private void showSettingsDialog() {
-        final String[] items = {
-                "Search engine: " + SearchEngines.selected(prefs).name,
-                "Passwords (" + passwordStore.list().size() + " saved)",
-                "Block lists & toggles",
-                "Edit custom filters",
-                "Import filter list from URL",
-                "Remove imported filter list",
-                "DevTools & remote debugging: " + (prefs.devtoolsEnabled() ? "ON" : "OFF"),
-                "Shields info (" + adBlocker.ruleCount() + " network / " + adBlocker.cosmeticCount() + " cosmetic rules)"
-        };
-        new GlassDialog.Builder(this)
-                .setTitle("Settings")
-                .setItems(items, (d, which) -> {
-                    switch (which) {
-                        case 0:
-                            showSearchEngineDialog();
-                            break;
-                        case 1:
-                            showPasswordsDialog();
-                            break;
-                        case 2:
-                            showBlockListsDialog();
-                            break;
-                        case 3:
-                            showCustomFiltersDialog();
-                            break;
-                        case 4:
-                            showImportFilterListDialog();
-                            break;
-                        case 5:
-                            removeImportedFilters();
-                            break;
-                        case 6:
-                            prefs.setDevtoolsEnabled(!prefs.devtoolsEnabled());
-                            applyDevtoolsSetting();
-                            showSettingsDialog();
-                            break;
-                        case 7:
-                            showShieldsDialog();
-                            break;
-                        default:
-                            break;
-                    }
-                })
-                .setNegativeButton("Close", null)
-                .show();
+        openInternal("riven://settings");
     }
 
     // ----------------------------------------------------- search engines
@@ -2193,58 +2257,257 @@ public class MainActivity extends Activity {
     // ----------------------------------------------------------------- menu
 
     private void showMenu() {
-        final int mediaCount = mediaSniffer.snapshot().size();
-        final boolean privNow = current != null && current.incognito;
-        final String[] items = {
-                "New tab",
-                privNow ? "New private tab (incognito)" : "New incognito tab",
-                "Tabs (preview)",
-                immersive ? "Exit fullscreen" : "Fullscreen (hide toolbars)",
-                "Passwords",
-                "Translate page",
-                "Reader mode",
-                "Find in page",
-                "DevTools (console + JS)",
-                mediaCount > 0 ? "Detected media (" + mediaCount + ")" : "Detected media",
-                "Extensions",
-                "Extract ZIP archive",
-                "Bookmarks",
-                "History",
-                "Downloads",
-                "Share this page",
-                "Settings",
-                "About Riven"
+        final Dialog dialog = new Dialog(this, R.style.DialogTheme);
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setBackgroundResource(R.drawable.bg_sheet);
+        sheet.setPadding(dp(12), dp(8), dp(12), dp(12));
+
+        // Drag handle
+        View handle = new View(this);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(dp(42), dp(4));
+        hl.gravity = Gravity.CENTER_HORIZONTAL;
+        hl.bottomMargin = dp(10);
+        handle.setLayoutParams(hl);
+        GradientDrawable hd = new GradientDrawable();
+        hd.setColor(Color.parseColor("#D5D5DA"));
+        hd.setCornerRadius(dp(3));
+        handle.setBackground(hd);
+        sheet.addView(handle);
+
+        // White card: 4 tiles + default-browser row + extra row + Settings row
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_sheet_card);
+        card.setPadding(dp(12), dp(12), dp(12), dp(10));
+
+        LinearLayout tiles = new LinearLayout(this);
+        tiles.setOrientation(LinearLayout.HORIZONTAL);
+        String[] tileLabels = {"Favourites", "History", "Downloads", "Playlist"};
+        int[] tileIcons = {R.drawable.ic_heart_plus, R.drawable.ic_history, R.drawable.ic_download, R.drawable.ic_play};
+        Runnable[] tileActions = {
+                this::showBookmarksDialog,
+                this::showHistoryDialog,
+                () -> showDownloadsDialog(),
+                this::showMediaDialog
         };
-        new GlassDialog.Builder(this)
-                .setTitle("Riven")
-                .setItems(items, (d, which) -> {
-                    switch (which) {
-                        case 0: createTab(null, true); break;
-                        case 1:
-                            createTab(null, true, true);
-                            toast("Private tab · history and form data are not saved");
-                            break;
-                        case 2: showTabsDialog(); break;
-                        case 3: toggleImmersive(); break;
-                        case 4: showPasswordsDialog(); break;
-                        case 5: showTranslateDialog(); break;
-                        case 6: showReaderMode(); break;
-                        case 7: showFindDialog(); break;
-                        case 8: showDevtoolsDialog(); break;
-                        case 9: showMediaDialog(); break;
-                        case 10: showExtensionsDialog(); break;
-                        case 11: pickZip(); break;
-                        case 12: showBookmarksDialog(); break;
-                        case 13: showHistoryDialog(); break;
-                        case 14: showDownloadsDialog(); break;
-                        case 15: shareCurrentPage(); break;
-                        case 16: showSettingsDialog(); break;
-                        case 17: showAboutDialog(); break;
-                        default: break;
-                    }
-                })
-                .setNegativeButton("Close", null)
-                .show();
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setBackgroundResource(R.drawable.bg_sheet_tile);
+            tile.setPadding(dp(4), dp(14), dp(4), dp(12));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) tl.leftMargin = dp(8);
+            tile.setLayoutParams(tl);
+            tile.setClickable(true);
+            ImageView iv = new ImageView(this);
+            iv.setLayoutParams(new LinearLayout.LayoutParams(dp(24), dp(24)));
+            iv.setImageResource(tileIcons[i]);
+            iv.setImageTintList(ColorStateList.valueOf(getColor(R.color.accent)));
+            tile.addView(iv);
+            TextView tv = new TextView(this);
+            tv.setText(tileLabels[i]);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            tv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            tv.setTextColor(getColor(R.color.ink));
+            tv.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams tll = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tll.topMargin = dp(7);
+            tile.addView(tv, tll);
+            tile.setOnClickListener(v -> {
+                dialog.dismiss();
+                tileActions[idx].run();
+            });
+            tiles.addView(tile);
+        }
+        card.addView(tiles);
+
+        // Tinted default-browser row
+        LinearLayout defRow = menuRow("Set Riven as Default Browser", R.drawable.ic_shield, R.drawable.bg_row_accent, true);
+        defRow.setOnClickListener(v -> {
+            dialog.dismiss();
+            openDefaultBrowserSettings();
+        });
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dl.topMargin = dp(12);
+        card.addView(defRow, dl);
+
+        LinearLayout extraRow = menuRow("Passwords & autofill", R.drawable.ic_lock, R.drawable.bg_row_light, false);
+        extraRow.setOnClickListener(v -> {
+            dialog.dismiss();
+            showPasswordsDialog();
+        });
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        el.topMargin = dp(8);
+        card.addView(extraRow, el);
+
+        LinearLayout settingsRow = menuRow("Settings", R.drawable.ic_gear, R.drawable.bg_row_light, false);
+        settingsRow.setOnClickListener(v -> {
+            dialog.dismiss();
+            openInternal("riven://settings");
+        });
+        card.addView(settingsRow, el);
+
+        sheet.addView(card);
+
+        // Second card: quick actions (extras that used to live in the old list menu)
+        LinearLayout extra = new LinearLayout(this);
+        extra.setOrientation(LinearLayout.VERTICAL);
+        extra.setBackgroundResource(R.drawable.bg_sheet_card);
+        extra.setPadding(dp(6), dp(4), dp(6), dp(4));
+        LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        xl.topMargin = dp(10);
+        String[] extras = {
+                "New tab", "New private tab", "DevTools", "Find in page", "Share this page", "Fullscreen"
+        };
+        Runnable[] extraActions = {
+                () -> createTab(null, true),
+                () -> { createTab(null, true, true); toast("Private tab · history and form data are not saved"); },
+                this::openDevtoolsFromMenu,
+                this::showFindDialog,
+                this::shareCurrentPage,
+                this::toggleImmersiveForMenu
+        };
+        for (int i = 0; i < extras.length; i++) {
+            final int idx = i;
+            TextView row = new TextView(this);
+            row.setText(extras[i]);
+            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            row.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            row.setTextColor(getColor(R.color.ink));
+            row.setPadding(dp(14), dp(11), dp(14), dp(11));
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                extraActions[idx].run();
+            });
+            extra.addView(row);
+        }
+        LinearLayout.LayoutParams exlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        exlp.topMargin = dp(10);
+        sheet.addView(extra, exlp);
+
+        // Bottom pill: forward, bookmark+, close, extensions, refresh
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setBackgroundResource(R.drawable.bg_nav_white);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(4), dp(2), dp(4), dp(2));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(54));
+        pl.topMargin = dp(10);
+        int[] pillIcons = {R.drawable.ic_arrow_forward, R.drawable.ic_heart_plus, R.drawable.ic_power,
+                R.drawable.ic_extensions, R.drawable.ic_refresh};
+        Runnable[] pillActions = {
+                () -> { if (current != null && current.web.canGoForward()) current.web.goForward(); },
+                this::bookmarkCurrentPage,
+                this::closeCurrentTabFromMenu,
+                () -> openInternal("riven://extensions"),
+                () -> { if (current != null) current.web.reload(); }
+        };
+        for (int i = 0; i < 5; i++) {
+            final int idx = i;
+            ImageView iv = new ImageView(this);
+            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            iv.setLayoutParams(il);
+            iv.setPadding(dp(15), dp(15), dp(15), dp(15));
+            iv.setImageResource(pillIcons[i]);
+            iv.setImageTintList(ColorStateList.valueOf(getColor(R.color.ink)));
+            if (i == 0 || i == 2) iv.setAlpha(0.42f);
+            iv.setOnClickListener(v -> {
+                dialog.dismiss();
+                pillActions[idx].run();
+            });
+            pill.addView(iv);
+        }
+        sheet.addView(pill, pl);
+
+        dialog.setContentView(sheet);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            w.setAttributes(lp);
+            w.setDimAmount(0.45f);
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        dialog.show();
+        Window sw = dialog.getWindow();
+        if (sw != null) {
+            sw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sw.setGravity(Gravity.BOTTOM);
+        }
+    }
+
+    private LinearLayout menuRow(String label, int iconRes, int bgRes, boolean accent) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundResource(bgRes);
+        row.setPadding(dp(14), dp(14), dp(14), dp(14));
+        ImageView iv = new ImageView(this);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(dp(20), dp(20)));
+        iv.setImageResource(iconRes);
+        iv.setImageTintList(ColorStateList.valueOf(accent ? getColor(R.color.accent) : getColor(R.color.ink)));
+        row.addView(iv);
+        TextView tv = new TextView(this);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tl.leftMargin = dp(12);
+        tv.setLayoutParams(tl);
+        tv.setText(label);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        tv.setTypeface(Typeface.create("sans-serif", accent ? Typeface.BOLD : Typeface.NORMAL));
+        tv.setTextColor(accent ? getColor(R.color.accent) : getColor(R.color.ink));
+        row.addView(tv);
+        ImageView ext = new ImageView(this);
+        ext.setLayoutParams(new LinearLayout.LayoutParams(dp(18), dp(18)));
+        ext.setImageResource(R.drawable.ic_external);
+        ext.setImageTintList(ColorStateList.valueOf(accent ? getColor(R.color.accent) : getColor(R.color.ink_soft)));
+        row.addView(ext);
+        return row;
+    }
+
+    private void openDefaultBrowserSettings() {
+        toast("Open Android Settings › Apps › Default apps › Browser app and choose Riven");
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
+            startActivity(i);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void bookmarkCurrentPage() {
+        if (current == null || !UrlUtils.isHttp(current.url)) {
+            toast("Open a website to bookmark it");
+            return;
+        }
+        String title = current.title == null || current.title.isEmpty() ? current.url : current.title;
+        new Thread(() -> {
+            historyStore.addBookmark(current.url, title);
+            runOnUiThread(() -> toast(historyStore.isBookmarked(current.url) ? "Bookmarked · " + title : "Bookmark failed"));
+        }, "riven-bookmark").start();
+    }
+
+    private void closeCurrentTabFromMenu() {
+        if (current != null) closeTab(current);
+    }
+
+    private void toggleImmersiveForMenu() {
+        toggleImmersive();
+    }
+
+    private void openDevtoolsFromMenu() {
+        if (current == null) return;
+        openDevtoolsFor(current);
     }
 
     /** Visual tab switcher: horizontal preview cards with screenshot thumbnails. */
@@ -2465,6 +2728,605 @@ public class MainActivity extends Activity {
                     }
                 })
                 .show();
+    }
+
+    // --------------------------------------------------- engine selection
+
+    private static String engineDomain(String template) {
+        try {
+            String h = Uri.parse(template).getHost();
+            if (h == null || h.isEmpty()) return "";
+            return h.startsWith("www.") ? h.substring(4) : h;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** White rounded dropdown card listing search engines with a checkmark on the active one. */
+    private void showEnginePopup() {
+        final List<SearchEngines.Engine> engines = SearchEngines.all(prefs);
+        final int selected = SearchEngines.selectedIndex(prefs);
+        final Dialog dialog = new Dialog(this, R.style.DialogTheme);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_dialog_panel);
+        box.setPadding(dp(8), dp(8), dp(8), dp(8));
+        int[] colors = {0xFF4285F4, 0xFFDE5833, 0xFF008373, 0xFFFB542B, 0xFF469BFF, 0xFF3CB361, 0xFF5B5BD6, 0xFF6001D2, 0xFF636466};
+        for (int i = 0; i < engines.size(); i++) {
+            final int idx = i;
+            SearchEngines.Engine e = engines.get(i);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10), dp(9), dp(10), dp(9));
+            GradientDrawable rb = new GradientDrawable();
+            rb.setColor(0x00000000);
+            rb.setCornerRadius(dp(14));
+            row.setBackground(rb);
+            row.setOnClickListener(v -> {
+                prefs.setSearchEngine(idx);
+                dialog.dismiss();
+                updateEngineBadge();
+                if (current != null && isHome(current.url)) {
+                    current.web.evaluateJavascript("window.__rivenRefresh && window.__rivenRefresh();", null);
+                }
+                toast("Search engine: " + SearchEngines.selected(prefs).name);
+                refreshInternalPage("settings.html");
+            });
+            TextView badge = new TextView(this);
+            badge.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
+            GradientDrawable cb = new GradientDrawable();
+            cb.setShape(GradientDrawable.OVAL);
+            cb.setColor(colors[i % colors.length]);
+            badge.setBackground(cb);
+            badge.setGravity(Gravity.CENTER);
+            badge.setText(e.name == null || e.name.isEmpty() ? "?" : e.name.substring(0, 1).toUpperCase(Locale.US));
+            badge.setTextColor(Color.WHITE);
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            badge.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            row.addView(badge);
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tl.leftMargin = dp(12);
+            texts.setLayoutParams(tl);
+            TextView name = new TextView(this);
+            name.setText(e.name);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+            name.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            name.setTextColor(getColor(R.color.ink));
+            texts.addView(name);
+            TextView host = new TextView(this);
+            host.setText(engineDomain(e.template));
+            host.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            host.setTextColor(getColor(R.color.ink_soft));
+            texts.addView(host);
+            row.addView(texts);
+            if (i == selected) {
+                TextView check = new TextView(this);
+                check.setText("✓");
+                check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+                check.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+                check.setTextColor(getColor(R.color.accent));
+                row.addView(check);
+            }
+            box.addView(row);
+        }
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(268), ViewGroup.LayoutParams.WRAP_CONTENT);
+        dialog.setContentView(box, bl);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setGravity(Gravity.TOP | Gravity.END);
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.width = dp(288);
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            lp.x = dp(10);
+            lp.y = dp(64);
+            w.setAttributes(lp);
+        }
+        dialog.show();
+    }
+
+    // ------------------------------------------------- internal pages data
+
+    private boolean isTrustedAsset(String url) {
+        return url != null && url.startsWith("file:///android_asset/riven/");
+    }
+
+    private String homeData() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("wallpaper", prefs.wallpaper());
+            o.put("showShortcuts", prefs.showShortcuts());
+            o.put("engine", SearchEngines.selected(prefs).name);
+            o.put("engineIndex", SearchEngines.selectedIndex(prefs));
+            JSONArray shortcuts = new JSONArray();
+            for (HistoryStore.Entry b : historyStore.bookmarks()) {
+                JSONObject s = new JSONObject();
+                s.put("title", b.title == null || b.title.isEmpty() ? UrlUtils.host(b.url) : b.title);
+                s.put("url", b.url);
+                s.put("host", UrlUtils.host(b.url));
+                shortcuts.put(s);
+                if (shortcuts.length() >= 8) break;
+            }
+            o.put("shortcuts", shortcuts);
+        } catch (Exception ignored) {
+        }
+        return o.toString();
+    }
+
+    private String settingsData() {
+        JSONObject o = new JSONObject();
+        try {
+            JSONArray engines = new JSONArray();
+            for (SearchEngines.Engine e : SearchEngines.all(prefs)) {
+                JSONObject eo = new JSONObject();
+                eo.put("name", e.name);
+                eo.put("domain", engineDomain(e.template));
+                eo.put("custom", e.custom);
+                engines.put(eo);
+            }
+            o.put("engines", engines);
+            o.put("engineIndex", SearchEngines.selectedIndex(prefs));
+            o.put("engineName", SearchEngines.selected(prefs).name);
+            o.put("adblock", adBlocker.isEnabled());
+            o.put("blockBuiltin", prefs.blockBuiltin());
+            o.put("blockCustom", prefs.blockCustom());
+            o.put("blockImported", prefs.blockImported());
+            o.put("cosmetic", prefs.cosmeticEnabled());
+            o.put("devtools", prefs.devtoolsEnabled());
+            o.put("readerDark", prefs.readerDark());
+            o.put("wallpaper", prefs.wallpaper());
+            o.put("showShortcuts", prefs.showShortcuts());
+            o.put("notifications", prefs.notificationsEnabled());
+            o.put("rules", adBlocker.ruleCount());
+            o.put("cosmeticRules", adBlocker.cosmeticCount());
+            o.put("extensions", extensionManager.list().size());
+            o.put("passwords", passwordStore.list().size());
+            o.put("bookmarks", historyStore.bookmarks().size());
+            o.put("history", historyStore.history(500).size());
+            o.put("importedFilters", adBlocker.importedRuleCount() > 0);
+            o.put("importedRules", adBlocker.importedRuleCount());
+        } catch (Exception ignored) {
+        }
+        return o.toString();
+    }
+
+    private String extensionsData() {
+        JSONObject o = new JSONObject();
+        try {
+            JSONArray arr = new JSONArray();
+            for (ExtensionManager.Extension e : extensionManager.list()) {
+                arr.put(extensionManager.describe(e));
+            }
+            o.put("extensions", arr);
+        } catch (Exception ignored) {
+        }
+        return o.toString();
+    }
+
+    private Tab devtoolsTargetTab(WebView devtoolsWeb) {
+        WebView target = devtoolsTargets.get(devtoolsWeb);
+        if (target == null) return current;
+        Tab t = tabFor(target);
+        return t == null ? current : t;
+    }
+
+    private String devtoolsData(WebView devtoolsWeb) {
+        JSONObject o = new JSONObject();
+        try {
+            Tab target = devtoolsTargetTab(devtoolsWeb);
+            if (target != null) {
+                o.put("url", target.url == null ? "" : target.url);
+                o.put("title", target.title == null ? "" : target.title);
+                o.put("host", target.host == null ? "" : target.host);
+                o.put("incognito", target.incognito);
+                o.put("blocked", target.blocked);
+                JSONArray logs = new JSONArray();
+                synchronized (target.logs) {
+                    for (String l : target.logs) logs.put(l);
+                }
+                o.put("logs", logs);
+            }
+        } catch (Exception ignored) {
+        }
+        return o.toString();
+    }
+
+    /** Called from the JS bridge on the UI thread; the bridge enforces the asset origin. */
+    public String pageData(WebView web, String page) {
+        if (web == null || !isTrustedAsset(web.getUrl())) return "{}";
+        if ("home".equals(page)) return homeData();
+        if ("settings".equals(page)) return settingsData();
+        if ("extensions".equals(page)) return extensionsData();
+        if ("devtools".equals(page)) return devtoolsData(web);
+        return "{}";
+    }
+
+    public void pageAction(final WebView web, final String action, final String arg) {
+        if (web == null || action == null || !isTrustedAsset(web.getUrl())) return;
+        String a = arg == null ? "" : arg;
+        switch (action) {
+            case "open":
+                if (isInternal(a) || UrlUtils.isHttp(a)) openUrlInCurrent(a);
+                break;
+            case "openInternal":
+                if (a.startsWith("riven://") || a.startsWith("devtools://")) openInternal(a);
+                break;
+            case "back":
+                if (web.canGoBack()) web.goBack();
+                else loadHome(current);
+                break;
+            case "home":
+                loadHome(current);
+                break;
+            case "search":
+                urlBar.setText("");
+                navigateFromOmnibox(a);
+                break;
+            case "enginePopup":
+                showEnginePopup();
+                break;
+            case "setEngine":
+                try {
+                    int idx = Integer.parseInt(a);
+                    if (idx >= 0 && idx < SearchEngines.all(prefs).size()) {
+                        prefs.setSearchEngine(idx);
+                        updateEngineBadge();
+                        if (current != null && isHome(current.url)) {
+                            web.evaluateJavascript("window.__rivenRefresh && window.__rivenRefresh();", null);
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                break;
+            case "searchEngineDialog":
+                showSearchEngineDialog();
+                break;
+            case "setting":
+                applySetting(a);
+                if ("devtools".equals(settingKey(a))) applyDevtoolsSetting();
+                break;
+            case "clearData":
+                confirmClearBrowsingData();
+                break;
+            case "passwords":
+                showPasswordsDialog();
+                break;
+            case "blockLists":
+                showBlockListsDialog();
+                break;
+            case "customFilters":
+                showCustomFiltersDialog();
+                break;
+            case "importFilters":
+                showImportFilterListDialog();
+                break;
+            case "removeImported":
+                removeImportedFilters();
+                break;
+            case "shields":
+                showShieldsDialog();
+                break;
+            case "storeSearch":
+                storeSearch(web, a);
+                break;
+            case "storeInstall":
+                storeInstall(web, a);
+                break;
+            case "storeDetail":
+                storeDetail(web, a);
+                break;
+            case "extToggle":
+                extensionToggle(a);
+                break;
+            case "extRemove":
+                extensionRemove(a);
+                break;
+            case "extInstallFile":
+                pickExtensionFile();
+                break;
+            case "extUpdate":
+                toast("Extensions are updated by reinstalling them from Riven Extensions store");
+                break;
+            case "devtoolsOpen":
+                openDevtoolsFor(current);
+                break;
+            case "devtoolsEval":
+                devtoolsEval(web, "eval", a);
+                break;
+            case "devtoolsQuery":
+                devtoolsQuery(web, a);
+                break;
+            case "devtoolsShowTarget": {
+                WebView target = devtoolsTargets.get(web);
+                Tab tt = target == null ? null : tabFor(target);
+                if (tt != null) selectTab(tt);
+                break;
+            }
+            case "share":
+                shareCurrentPage();
+                break;
+            case "tabs":
+                showTabsDialog();
+                break;
+            case "find":
+                showFindDialog();
+                break;
+            case "about":
+                showAboutDialog();
+                break;
+            case "downloads":
+                showDownloadsDialog();
+                break;
+            case "translate":
+                showTranslateDialog();
+                break;
+            case "reader":
+                showReaderMode();
+                break;
+            case "toast":
+                toast(a);
+                break;
+            case "fullscreen":
+                toggleImmersive();
+                break;
+            case "defaultBrowser":
+                openDefaultBrowserSettings();
+                break;
+            case "invite":
+                try {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_TEXT, "Riven — a clean, fast Android browser: https://github.com/smashsus/Riven");
+                    startActivity(Intent.createChooser(send, "Invite friends"));
+                } catch (Exception ignored) {
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static String settingKey(String kv) {
+        int i = kv.indexOf('=');
+        return i < 0 ? kv : kv.substring(0, i);
+    }
+
+    private void applySetting(String kv) {
+        int i = kv.indexOf('=');
+        if (i < 0) return;
+        String k = kv.substring(0, i);
+        String v = kv.substring(i + 1);
+        boolean on = "true".equals(v) || "1".equals(v);
+        switch (k) {
+            case "adblock": prefs.setAdblockEnabled(on); adBlocker.setEnabled(on); updateShield(); break;
+            case "cosmetic": prefs.setCosmeticEnabled(on); break;
+            case "devtools": prefs.setDevtoolsEnabled(on); break;
+            case "readerDark": prefs.setReaderDark(on); break;
+            case "blockBuiltin": adBlocker.setBuiltinEnabled(on); break;
+            case "blockCustom": adBlocker.setCustomEnabled(on); break;
+            case "blockImported": adBlocker.setImportedEnabled(on); break;
+            case "notifications": prefs.setNotificationsEnabled(on); break;
+            case "shortcuts": prefs.setShowShortcuts(on); refreshHomePages(); break;
+            case "wallpaper": prefs.setWallpaper(v); refreshHomePages(); break;
+            default: break;
+        }
+    }
+
+    private void refreshHomePages() {
+        for (Tab t : tabs) {
+            if (isHome(t.url)) t.web.evaluateJavascript("window.__rivenRefresh && window.__rivenRefresh();", null);
+        }
+    }
+
+    private void confirmClearBrowsingData() {
+        new GlassDialog.Builder(this)
+                .setTitle("Clear browsing data")
+                .setMessage("Clears history, cookies, site data and cache. Bookmarks, passwords and extensions stay.")
+                .setPositiveButton("Clear", (d, w) -> {
+                    new Thread(() -> historyStore.clearHistory(), "riven-clear").start();
+                    try { CookieManager.getInstance().removeAllCookies(null); } catch (Exception ignored) {}
+                    try { WebStorage.getInstance().deleteAllData(); } catch (Exception ignored) {}
+                    for (Tab t : tabs) { try { t.web.clearCache(true); } catch (Exception ignored) {} }
+                    toast("Browsing data cleared");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    // -------------------------------------------------- extensions page
+
+    private void extensionToggle(String id) {
+        for (ExtensionManager.Extension e : extensionManager.list()) {
+            if (e.id.equals(id)) {
+                boolean next = !extensionManager.isEnabled(e);
+                extensionManager.setEnabled(e, next);
+                updateExtensionBadge();
+                toast(e.name + (next ? " enabled" : " disabled"));
+                return;
+            }
+        }
+    }
+
+    private void extensionRemove(String id) {
+        for (ExtensionManager.Extension e : extensionManager.list()) {
+            if (e.id.equals(id)) {
+                extensionManager.uninstall(e);
+                updateExtensionBadge();
+                toast("Removed " + e.name);
+                return;
+            }
+        }
+    }
+
+    // ------------------------------------------------------ web store page
+
+    private void storeSearch(final WebView web, final String query) {
+        new Thread(() -> {
+            String payload;
+            try {
+                List<WebStore.Item> items = WebStore.search(query);
+                payload = storeItemsJson(items);
+            } catch (Exception e) {
+                payload = "{\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+            }
+            final String out = payload;
+            runOnUiThread(() -> {
+                if (web != null) web.evaluateJavascript(
+                        "window.__rivenStoreResult && window.__rivenStoreResult(" + JSONObject.quote(out) + ");", null);
+            });
+        }, "riven-store").start();
+    }
+
+    private static String storeItemsJson(List<WebStore.Item> items) {
+        JSONArray arr = new JSONArray();
+        try {
+            for (WebStore.Item it : items) {
+                JSONObject o = new JSONObject();
+                o.put("id", it.id);
+                o.put("name", it.name);
+                o.put("icon", it.icon == null ? "" : it.icon);
+                o.put("publisher", it.publisher == null ? "" : it.publisher);
+                o.put("rating", it.rating == null ? "" : it.rating);
+                o.put("slug", it.slug == null ? "" : it.slug);
+                arr.put(o);
+                if (arr.length() >= 48) break;
+            }
+            JSONObject out = new JSONObject();
+            out.put("items", arr);
+            return out.toString();
+        } catch (Exception e) {
+            return "{\"items\":[]}";
+        }
+    }
+
+    private void storeDetail(final WebView web, final String itemJson) {
+        new Thread(() -> {
+            String payload;
+            try {
+                JSONObject in = new JSONObject(itemJson);
+                WebStore.Item item = new WebStore.Item();
+                item.id = in.optString("id", "");
+                item.slug = in.optString("slug", "");
+                item.name = in.optString("name", "");
+                item.icon = in.optString("icon", "");
+                WebStore.detail(item);
+                JSONObject out = new JSONObject();
+                out.put("id", item.id);
+                out.put("name", item.name);
+                out.put("icon", item.icon == null ? "" : item.icon);
+                out.put("description", item.description == null ? "" : item.description);
+                payload = out.toString();
+            } catch (Exception e) {
+                payload = "{\"id\":\"\",\"description\":\"\"}";
+            }
+            final String out = payload;
+            runOnUiThread(() -> {
+                if (web != null) web.evaluateJavascript(
+                        "window.__rivenStoreDetail && window.__rivenStoreDetail(" + JSONObject.quote(out) + ");", null);
+            });
+        }, "riven-store-detail").start();
+    }
+
+    private void storeInstall(final WebView web, final String id) {
+        toast("Installing extension…");
+        new Thread(() -> {
+            String msg;
+            boolean ok = false;
+            try {
+                ExtensionManager.Extension ext = extensionManager.installFromChromeWebStore(id);
+                msg = "Installed " + ext.name + " " + ext.version;
+                ok = true;
+            } catch (Exception e) {
+                msg = "Install failed: " + (e.getMessage() == null ? "unknown error" : e.getMessage());
+            }
+            final boolean fok = ok;
+            final String fmsg = msg;
+            runOnUiThread(() -> {
+                updateExtensionBadge();
+                toast(fmsg);
+                if (web != null) web.evaluateJavascript(
+                        "window.__rivenStoreInstalled && window.__rivenStoreInstalled(" + fok + "," + JSONObject.quote(fmsg) + ");", null);
+            });
+        }, "riven-store-install").start();
+    }
+
+    // ------------------------------------------------- devtools page hooks
+
+    private void openDevtoolsFor(Tab target) {
+        if (target == null) return;
+        WebView web = new WebView(this);
+        configureWebView(web, false);
+        Tab tab = new Tab(web);
+        tab.url = "devtools://devtools/bundled/devtools_app.html";
+        tab.title = "DevTools";
+        tabByWeb.put(web, tab);
+        devtoolsTargets.put(web, target.web);
+        container.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        tabs.add(tab);
+        web.loadUrl("file:///android_asset/riven/devtools.html");
+        updateTabCountLabel();
+        selectTab(tab);
+    }
+
+    private void devtoolsQuery(final WebView devtoolsWeb, String kind) {
+        switch (kind) {
+            case "console":
+                sendDevtoolsData(devtoolsWeb, "console", devtoolsData(devtoolsWeb));
+                break;
+            case "elements":
+                devtoolsEval(devtoolsWeb, "elements",
+                        "(function(){return (document.documentElement?document.documentElement.outerHTML:'').slice(0,30000);})()");
+                break;
+            case "network":
+                devtoolsEval(devtoolsWeb, "network",
+                        "(function(){try{return JSON.stringify(performance.getEntriesByType('resource').slice(-80).map(function(e){return {n:e.name,k:e.initiatorType,t:Math.round(e.duration),s:e.transferSize};}));}catch(e){return '[]';}})()");
+                break;
+            case "application":
+                devtoolsEval(devtoolsWeb, "application",
+                        "(function(){var o={url:location.href,title:document.title,cookie:document.cookie,ls:[],ss:[]};try{for(var i=0;i<localStorage.length;i++)o.ls.push(localStorage.key(i));}catch(e){}try{for(var j=0;j<sessionStorage.length;j++)o.ss.push(sessionStorage.key(j));}catch(e){}return JSON.stringify(o);})()");
+                break;
+            case "info":
+                sendDevtoolsData(devtoolsWeb, "info", devtoolsData(devtoolsWeb));
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void devtoolsEval(final WebView devtoolsWeb, final String kind, String code) {
+        WebView target = devtoolsTargets.get(devtoolsWeb);
+        if (target == null) {
+            sendDevtoolsData(devtoolsWeb, kind, "{\"error\":\"No inspected page\"}");
+            return;
+        }
+        final String tag = kind;
+        target.evaluateJavascript(code, value -> {
+            String payload = value == null ? "null" : value;
+            if (tf(tag).equals("eval")) {
+                sendDevtoolsRaw(devtoolsWeb, "eval", "{\"result\":" + payload + "}");
+            } else {
+                sendDevtoolsRaw(devtoolsWeb, tag, "{\"result\":" + payload + "}");
+            }
+        });
+    }
+
+    private static String tf(String s) {
+        return s == null ? "" : s;
+    }
+
+    private void sendDevtoolsData(WebView devtoolsWeb, String kind, String json) {
+        sendDevtoolsRaw(devtoolsWeb, kind, json);
+    }
+
+    private void sendDevtoolsRaw(WebView devtoolsWeb, String kind, String payload) {
+        if (devtoolsWeb == null) return;
+        devtoolsWeb.evaluateJavascript(
+                "window.__rivenDevtoolsData && window.__rivenDevtoolsData("
+                        + JSONObject.quote(kind) + "," + JSONObject.quote(payload) + ");", null);
     }
 
     // --------------------------------------------------------- lifecycle/ui

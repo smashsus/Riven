@@ -1,3 +1,32 @@
+# Riven design — 0.4 reference-matched UI
+
+> **0.4.0 supersedes the 0.3 Liquid Glass notes below for current screens.** The palette is now a light grey canvas with white cards and one rose accent, and the surfaces follow the seven reference screens.
+
+## 0.4 tokens
+
+| Token | Value | Use |
+|---|---|---|
+| `page` | `#F4F4F6` | Settings/extensions/store canvas, system bars |
+| `card` | `#FFFFFF` | Floating address pill, cards, bottom sheet inner card, nav pill |
+| `ink` | `#1D1D1F` | Primary text and icons |
+| `ink_soft` / `ink_faint` | `#8A8A8E` / `#A0A0A6` | Values, hints, captions |
+| `accent` | `#F0516B` | Toggles, outline buttons, checks, active tab underline, store title |
+| `accent_dark` | `#D93954` | Pressed accent |
+| `accent_tint` | `#FCE8EC` | Tinted default-browser row, pressed chips |
+| `outline` | `#2B2B2E` | Tab-count box border |
+| `dark_home` | `#030814` | Home backdrop base, dark system bars on Home |
+
+## 0.4 surfaces
+
+- **Home (`home.html`)**: fixed night-mountain wallpaper built from CSS sky gradients + an inline SVG massif with snow caps, 120 twinkling stars, giant 800-weight `Riven` wordmark, 4-column 60 px shortcut tiles with favicons and two-line labels, down chevron, and a floating 46 px circular tune button (top-right). Wallpapers: `mountain`, `midnight`, `aurora`, `butte` (Settings → Appearance or `Prefs.wallpaper`).
+- **Address pill**: 52 dp white rounded rectangle (`bg_url_pill`), 18 dp radius, hairline-free, subtle 3 dp elevation; puzzle, shield with blocked-count badge, omnibox (`Search or type URL`, ink-soft hint), 26 dp bordered tab-count box, kebab. White on the dark Home backdrop, light grey otherwise. Incognito uses `bg_url_pill_private` (dark).
+- **Engine dropdown**: 288 dp white card (`bg_dialog_panel`, 26 dp radius) anchored top-right below the pill; rows = 34 dp coloured circle with engine initial, name (bold 14.5), domain (11.5 grey), pink ✓ on the selected engine.
+- **Bottom sheet**: `bg_sheet` (page-coloured, top corners 28 dp) with a 42×4 dp grey grab handle; white `bg_sheet_card` containing four equal `bg_sheet_tile` tiles (Favourites/History/Downloads/Playlist, pink line icons + 11.5 bold labels), accent-tinted default-browser row, light-grey Passwords and Settings rows with external-arrow circles; a second white card lists six extras; bottom 54 dp white pill (`bg_nav_white`, 28 dp radius) with forward, bookmark+, power/close, extensions, refresh. Slides in from the bottom (`anim/sheet_in|out`).
+- **Settings (`riven://settings`, `settings.html`)**: full window, light canvas, centred 17 px title with down-chevron back control top-left, 11 px tracked section labels (GENERAL, PRIVACY & SECURITY, ABOUT), white 22 dp-radius group cards, 13 px row padding, 22 px line icons, 12.5 px grey values and 22 px outlined arrow circles. Privacy Guard expands inline to expose every block-list toggle. Appearance opens a white bottom sheet of four wallpaper swatches.
+- **Extension manager (`riven://extensions`, `extensions.html`)**: white page, 25 px “Extensions” heading, search icon toggling an input, Developer mode pink switch, outlined pink pills `(from .zip/.crx/.user.js)`, `Update`, `Chrome Web Store`; “All extensions” label; cards with a 46 px rose-gradient letter tile + script-count badge, name/version, description, monospace `ID: <hash>`, inspect-views line, pink outline Details/Remove, ghost reload and pink toggle.
+- **Store (`riven://store`, `store.html`)**: white page, gradient-rose 23 px title `Riven Extensions`, layout toggle (4-col grid ⇄ list), grey rounded search field, horizontal category chips, status line, 4-column grid of 56 px rounded icon tiles with 11 px two-line labels, shimmer skeleton while loading; tapping opens a bottom sheet with icon, name, publisher/rating, description, monospace ID, primary pink Install button and status message.
+- **DevTools (`devtools.html`)**: white desktop-style layout: 9-tab strip (Lighthouse, Elements, Sources, Network ⚠, Security, Performance, Memory, Console, Application) with 2 px rose underline on the active tab, monospace URL toolbar (Refresh, Inspect page), content pane (DOM snapshot, colour-coded console rows, network table, storage key/value list), bottom drawer bar (Console, Issues, Network conditions, Request conditions, Quick source) that expands above the bar, and a console prompt bar when Console is active.
+
 # Riven design — Liquid Glass
 
 Riven's interface follows the **Liquid Glass** direction set by [Lelonio/Square](https://github.com/Lelonio/Square): a light, softly tinted page; floating translucent white panes with bright hairline edges; exaggerated corner radii; one restrained accent; and editorial Inter typography where a big tight headline sits against small, wide-tracked labels.

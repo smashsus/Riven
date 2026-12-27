@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>DevTools</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('fonts/inter.ttf') format('truetype');
+    font-weight: 100 900; font-style: normal; font-display: swap;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; background: #fff; color: #1D1D1F;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+  }
+  .tabs {
+    display: flex; align-items: center; gap: 2px; padding: 6px 8px 0;
+    border-bottom: 1px solid #E8E8EC; overflow-x: auto; scrollbar-width: none; flex: none;
+    background: #FAFAFB;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    border: 0; background: transparent; color: #6B6B70; font: inherit; font-size: 11.5px;
+    font-weight: 550; padding: 8px 10px 9px; border-bottom: 2px solid transparent;
+    cursor: pointer; white-space: nowrap; flex: none;
+  }
+  .tab.active { color: #1D1D1F; border-bottom-color: #F0516B; font-weight: 650; }
+  .tab .warn { color: #E0A100; font-size: 11px; margin-left: 2px; }
+  .toolbar {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+    border-bottom: 1px solid #EFEFF2; flex: none; background: #fff;
+  }
+  .toolbar .url {
+    flex: 1; min-width: 0; font-size: 11.5px; color: #55555A; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Menlo, monospace;
+  }
+  .tbtn {
+    border: 0; background: #F4F4F6; color: #1D1D1F; font: inherit; font-size: 11.5px; font-weight: 600;
+    padding: 6px 11px; border-radius: 12px; cursor: pointer; flex: none;
+  }
+  .tbtn:active { background: #E8E8EC; }
+  .pane { flex: 1; overflow: auto; padding: 10px 12px 14px; -webkit-overflow-scrolling: touch; }
+  .pane h3 { margin: 0 0 8px; font-size: 12px; font-weight: 650; color: #55555A; }
+  .mono {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text;
+  }
+  .dom { color: #1D4F91; }
+  .log-row {
+    display: flex; gap: 8px; padding: 5px 8px; border-bottom: 1px solid #F2F2F5; border-radius: 6px;
+    font-family: ui-monospace, Menlo, monospace; font-size: 11px; line-height: 1.45;
+  }
+  .log-row .lv { flex: none; width: 44px; color: #8A8A8E; font-size: 10px; text-transform: uppercase; padding-top: 1px; }
+  .log-row.error { background: #FDF0F2; } .log-row.error .lv { color: #D93954; }
+  .log-row.warn { background: #FFF8E6; } .log-row.warn .lv { color: #B07A00; }
+  .log-row .msg { flex: 1; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
+  .console-input {
+    display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid #EFEFF2;
+    background: #FAFAFB; flex: none;
+  }
+  .console-input span { color: #F0516B; font-weight: 800; font-family: ui-monospace, Menlo, monospace; }
+  .console-input input {
+    flex: 1; border: 0; outline: 0; background: transparent; font: inherit;
+    font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #1D1D1F; min-width: 0;
+  }
+  .eval-result {
+    margin: 6px 8px; padding: 8px 10px; background: #F6F6F8; border-left: 3px solid #F0516B;
+    border-radius: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 11px;
+    white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text;
+  }
+  table.net { width: 100%; border-collapse: collapse; font-size: 11px; }
+  table.net th {
+    text-align: left; font-weight: 600; color: #8A8A8E; font-size: 10px; text-transform: uppercase;
+    letter-spacing: .05em; padding: 5px 6px; border-bottom: 1px solid #ECECEF;
+  }
+  table.net td {
+    padding: 6px; border-bottom: 1px solid #F4F4F6; font-family: ui-monospace, Menlo, monospace;
+    word-break: break-all; vertical-align: top;
+  }
+  table.net td.st { text-align: right; white-space: nowrap; color: #55555A; font-family: 'Inter', sans-serif; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; font-size: 12px; margin-bottom: 14px; }
+  .kv dt { color: #8A8A8E; } .kv dd { margin: 0; word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 11px; user-select: text; -webkit-user-select: text; }
+  .empty-note { color: #8A8A8E; font-size: 12px; line-height: 1.55; padding: 14px 4px; }
+  .drawer-bar {
+    display: flex; align-items: center; gap: 2px; padding: 5px 8px; border-top: 1px solid #E8E8EC;
+    background: #FAFAFB; flex: none; overflow-x: auto; scrollbar-width: none;
+  }
+  .drawer-bar::-webkit-scrollbar { display: none; }
+  .dtab {
+    border: 0; background: transparent; color: #6B6B70; font: inherit; font-size: 11px; font-weight: 550;
+    padding: 6px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap; flex: none;
+  }
+  .dtab.active { background: #FCE8EC; color: #D93954; font-weight: 650; }
+  .dclose { margin-left: auto; border: 0; background: transparent; color: #6B6B70; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; flex: none; font-size: 15px; }
+  .drawer {
+    display: none; max-height: 38vh; overflow: auto; border-top: 1px solid #EFEFF2;
+    background: #fff; flex: none; padding: 6px 8px 10px;
+  }
+  .drawer.open { display: block; }
+</style>
+</head>
+<body>
+  <div class="tabs" id="tabs">
+    <button class="tab" data-t="lighthouse">Lighthouse</button>
+    <button class="tab active" data-t="elements">Elements</button>
+    <button class="tab" data-t="sources">Sources</button>
+    <button class="tab" data-t="network">Network <span class="warn" id="netWarn"></span></button>
+    <button class="tab" data-t="security">Security</button>
+    <button class="tab" data-t="performance">Performance</button>
+    <button class="tab" data-t="memory">Memory</button>
+    <button class="tab" data-t="console">Console</button>
+    <button class="tab" data-t="application">Application</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="url" id="targetUrl">Inspecting…</div>
+    <button class="tbtn" id="refreshBtn">Refresh</button>
+    <button class="tbtn" id="openBtn">Inspect page</button>
+  </div>
+
+  <div class="pane" id="pane"></div>
+
+  <div class="console-input" id="consoleInput">
+    <span>›</span>
+    <input id="evalInput" type="text" placeholder="Run JavaScript in the inspected page" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+    <button class="tbtn" id="evalBtn">Run</button>
+  </div>
+
+  <div class="drawer" id="drawer"></div>
+  <div class="drawer-bar">
+    <button class="dtab active" data-d="console">Console</button>
+    <button class="dtab" data-d="issues">Issues</button>
+    <button class="dtab" data-d="netcond">Network conditions</button>
+    <button class="dtab" data-d="reqcond">Request conditions</button>
+    <button class="dtab" data-d="quick">Quick source</button>
+    <button class="dclose" id="dclose" aria-label="Close drawer">×</button>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+  var state = {
+    tab: 'elements',
+    info: {},
+    logs: [],
+    elements: null,
+    network: null,
+    application: null,
+    drawer: '',
+    evalHistory: [],
+    evalIndex: -1
+  };
+
+  function act(a, arg) {
+    if (window.RivenNative && RivenNative.pageAction) RivenNative.pageAction(a, arg == null ? '' : String(arg));
+  }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function qsa(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+  function loadInfo() {
+    try { state.info = JSON.parse((window.RivenNative && RivenNative.pageData('devtools')) || '{}'); }
+    catch (e) { state.info = {}; }
+    var u = $('targetUrl');
+    if (state.info.url) {
+      u.textContent = (state.info.incognito ? '🕶 ' : '') + state.info.url;
+    } else {
+      u.textContent = 'No inspected page';
+    }
+    var nw = state.info.blocked || 0;
+    $('netWarn').textContent = nw > 0 ? '⚠' : '';
+    if (!sameLogs(state.info.logs || [])) {
+      state.logs = (state.info.logs || []).map(parseLog);
+      if (state.tab === 'console') render();
+      if (state.drawer === 'console') renderDrawer();
+    }
+  }
+  var lastRawLogs = '';
+  function sameLogs(arr) {
+    var s = arr.join('\n');
+    if (s === lastRawLogs) return true;
+    lastRawLogs = s;
+    return false;
+  }
+  function parseLog(line) {
+    var m = /^\[([^\]]+)\]\s?([\s\S]*)$/.exec(line || '');
+    return m ? { level: m[1], msg: m[2] } : { level: 'log', msg: String(line || '') };
+  }
+
+  function htmlEscapeDom(s) {
+    return esc(s).replace(/&lt;(\/?[A-Za-z0-9-]+)/g, '&lt;<span class="dom">$1</span>');
+  }
+
+  function render() {
+    var p = $('pane');
+    var t = state.tab;
+    var ci = $('consoleInput');
+    ci.style.display = (t === 'console') ? 'flex' : 'none';
+    qsa('.tab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-t') === t); });
+    if (t === 'elements') {
+      if (state.elements == null) {
+        p.innerHTML = '<div class="empty-note">Reading the DOM of the inspected page…</div>';
+        act('devtoolsQuery', 'elements');
+      } else {
+        p.innerHTML = '<h3>html</h3><div class="mono">' + htmlEscapeDom(state.elements) + '</div>';
+      }
+      return;
+    }
+    if (t === 'console') {
+      renderConsolePane(p);
+      return;
+    }
+    if (t === 'network') {
+      if (state.network == null) {
+        p.innerHTML = '<div class="empty-note">Collecting resource timings…</div>';
+        act('devtoolsQuery', 'network');
+      } else if (!state.network.length) {
+        p.innerHTML = '<div class="empty-note">No network requests recorded for this page yet. Reload the inspected page, then tap Refresh.</div>';
+      } else {
+        var rows = state.network.map(function (r) {
+          var short = String(r.n || '').replace(/^https?:\/\//, '');
+          return '<tr><td>' + esc(short) + '</td><td class="st">' + esc(r.k || '') + '</td><td class="st">' +
+            (r.s ? Math.max(1, Math.round(r.s / 1024)) + ' kB' : '—') + '</td><td class="st">' + esc(r.t) + ' ms</td></tr>';
+        }).join('');
+        p.innerHTML = '<h3>' + state.network.length + ' requests</h3><table class="net"><thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Time</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      }
+      return;
+    }
+    if (t === 'application') {
+      if (state.application == null) {
+        p.innerHTML = '<div class="empty-note">Reading storage for the inspected page…</div>';
+        act('devtoolsQuery', 'application');
+      } else {
+        var a = state.application;
+        p.innerHTML = '<h3>Page</h3><dl class="kv">' +
+          '<dt>URL</dt><dd>' + esc(a.url) + '</dd>' +
+          '<dt>Title</dt><dd>' + esc(a.title) + '</dd></dl>' +
+          '<h3>Cookies (document.cookie)</h3><div class="mono">' + (a.cookie ? esc(a.cookie) : '<span class="empty-note">No readable cookies</span>') + '</div>' +
+          '<h3 style="margin-top:14px">Local storage (' + ((a.ls || []).length) + ')</h3><div class="mono">' + ((a.ls || []).length ? esc(a.ls.join('\n')) : '<span class="empty-note">Empty</span>') + '</div>' +
+          '<h3 style="margin-top:14px">Session storage (' + ((a.ss || []).length) + ')</h3><div class="mono">' + ((a.ss || []).length ? esc(a.ss.join('\n')) : '<span class="empty-note">Empty</span>') + '</div>';
+      }
+      return;
+    }
+    if (t === 'security') {
+      p.innerHTML = '<h3>Security overview</h3><dl class="kv">' +
+        '<dt>Origin</dt><dd>' + esc(state.info.url || '—') + '</dd>' +
+        '<dt>Connection</dt><dd>' + (/^https:/i.test(state.info.url || '') ? 'Secure (HTTPS)' : 'Not HTTPS') + '</dd>' +
+        '<dt>Incognito</dt><dd>' + (state.info.incognito ? 'Yes · history not saved' : 'No') + '</dd>' +
+        '<dt>Riven Shields</dt><dd>' + (state.info.blocked || 0) + ' requests blocked on this page</dd></dl>' +
+        '<div class="empty-note">Certificate details and mixed-content warnings require the desktop DevTools front-end over chrome://inspect.</div>';
+      return;
+    }
+    if (t === 'sources') {
+      p.innerHTML = '<div class="empty-note">Source browsing and breakpoints are not available in the on-device DevTools. ' +
+        'Riven can still run JavaScript in the page from the Console tab.</div>';
+      return;
+    }
+    if (t === 'lighthouse') {
+      p.innerHTML = '<div class="empty-note">Lighthouse audits are not bundled on-device. ' +
+        'Use the desktop Chrome DevTools Lighthouse panel over chrome://inspect when remote debugging is enabled.</div>';
+      return;
+    }
+    if (t === 'performance') {
+      var res = performance.getEntriesByType('resource');
+      p.innerHTML = '<h3>DevTools front-end</h3><dl class="kv">' +
+        '<dt>Target URL</dt><dd>' + esc(state.info.url || '—') + '</dd>' +
+        '<dt>Title</dt><dd>' + esc(state.info.title || '—') + '</dd>' +
+        '<dt>Blocked</dt><dd>' + (state.info.blocked || 0) + '</dd></dl>' +
+        '<div class="empty-note">Use the Network tab for the inspected page resource timings. ' +
+        'The page\'s own Navigation Timing API is available from the Console.</div>';
+      return;
+    }
+    if (t === 'memory') {
+      p.innerHTML = '<div class="empty-note">Heap snapshots are not available on-device. ' +
+        'Run <span class="mono">performance.memory && performance.memory.usedJSHeapSize</span> in the Console ' +
+        'to read the inspected page\'s JavaScript heap usage.</div>';
+      return;
+    }
+    p.innerHTML = '';
+  }
+
+  function renderConsolePane(p) {
+    var html = '';
+    if (!state.logs.length) {
+      html = '<div class="empty-note">No console output captured yet. Messages logged by the page appear here in real time. Use the prompt below to evaluate JavaScript in the inspected page.</div>';
+    } else {
+      html = state.logs.map(function (l) {
+        var cls = /^(error|assert)$/i.test(l.level) ? ' error' : (/^warn/i.test(l.level) ? ' warn' : '');
+        return '<div class="log-row' + cls + '"><span class="lv">' + esc(l.level) + '</span><span class="msg">' + esc(l.msg) + '</span></div>';
+      }).join('');
+    }
+    if (state.evalHistory.length) {
+      var last = state.evalHistory[state.evalHistory.length - 1];
+      if (last.result != null) {
+        html = '<div class="eval-result">› ' + esc(last.code) + '\n← ' + esc(last.result) + '</div>' + html;
+      }
+    }
+    p.innerHTML = html;
+  }
+
+  function renderDrawer() {
+    var d = $('drawer');
+    if (!state.drawer) { d.classList.remove('open'); d.innerHTML = ''; return; }
+    d.classList.add('open');
+    qsa('.dtab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-d') === state.drawer); });
+    if (state.drawer === 'console') {
+      if (!state.logs.length) {
+        d.innerHTML = '<div class="empty-note">Console is empty. Page messages appear here.</div>';
+        return;
+      }
+      d.innerHTML = state.logs.slice(-60).map(function (l) {
+        var cls = /^(error|assert)$/i.test(l.level) ? ' error' : (/^warn/i.test(l.level) ? ' warn' : '');
+        return '<div class="log-row' + cls + '"><span class="lv">' + esc(l.level) + '</span><span class="msg">' + esc(l.msg) + '</span></div>';
+      }).join('');
+      d.scrollTop = d.scrollHeight;
+      return;
+    }
+    if (state.drawer === 'issues') {
+      d.innerHTML = '<div class="empty-note">No issues detected in the inspected page. ' +
+        (state.info.blocked ? state.info.blocked + ' network requests were blocked by Riven Shields.' : 'Riven Shields blocked no requests on this page.') + '</div>';
+      return;
+    }
+    if (state.drawer === 'netcond') {
+      d.innerHTML = '<div class="empty-note">Network throttling presets are not available on-device; the device\'s active connection is used.</div>';
+      return;
+    }
+    if (state.drawer === 'reqcond') {
+      d.innerHTML = '<div class="empty-note">Request blocking and custom headers require the desktop DevTools front-end.</div>';
+      return;
+    }
+    if (state.drawer === 'quick') {
+      d.innerHTML = '<div class="empty-note">Quick source: type a snippet in the Console prompt. ' +
+        'Stored extensions that inject userscripts can be inspected on riven://extensions.</div>';
+      return;
+    }
+  }
+
+  // ---- callbacks from MainActivity ----
+  window.__rivenDevtoolsData = function (kind, payload) {
+    var obj = null;
+    try { obj = JSON.parse(payload); } catch (e) { obj = null; }
+    if (kind === 'info') {
+      state.info = obj || {};
+      render();
+      return;
+    }
+    if (kind === 'console') {
+      state.logs = ((obj && obj.logs) || []).map(parseLog);
+      lastRawLogs = ((obj && obj.logs) || []).join('\n');
+      if (state.tab === 'console') render();
+      if (state.drawer === 'console') renderDrawer();
+      return;
+    }
+    if (kind === 'elements') {
+      state.elements = obj && typeof obj.result === 'string' ? obj.result : (obj && obj.error ? 'Error: ' + obj.error : '');
+      if (state.tab === 'elements') render();
+      return;
+    }
+    if (kind === 'network') {
+      var arr = [];
+      try { arr = typeof (obj && obj.result) === 'string' ? JSON.parse(obj.result) : ((obj && obj.result) || []); }
+      catch (e) { arr = []; }
+      state.network = Array.isArray(arr) ? arr : [];
+      if (state.tab === 'network') render();
+      return;
+    }
+    if (kind === 'application') {
+      var app = {};
+      try { app = typeof (obj && obj.result) === 'string' ? JSON.parse(obj.result) : (obj && obj.result) || {}; }
+      catch (e) { app = {}; }
+      state.application = app;
+      if (state.tab === 'application') render();
+      return;
+    }
+    if (kind === 'eval') {
+      var res;
+      try { res = obj && obj.result; } catch (e) { res = obj; }
+      var text;
+      if (res === undefined) text = 'undefined';
+      else if (typeof res === 'string') text = res;
+      else { try { text = JSON.stringify(res, null, 2); } catch (e) { text = String(res); } }
+      if (state.evalHistory.length && state.evalHistory[state.evalHistory.length - 1].result == null) {
+        state.evalHistory[state.evalHistory.length - 1].result = text;
+      }
+      if (state.tab === 'console') render();
+    }
+  };
+  window.__rivenDevtoolsLog = function (level, msg) {
+    state.logs.push({ level: level, msg: msg });
+    if (state.logs.length > 300) state.logs.shift();
+    if (state.tab === 'console') {
+      var pane = $('pane');
+      var empty = pane.querySelector('.empty-note');
+      if (empty) render(); else {
+        var row = document.createElement('div');
+        var cls = /^(error|assert)$/i.test(level) ? ' error' : (/^warn/i.test(level) ? ' warn' : '');
+        row.className = 'log-row' + cls;
+        row.innerHTML = '<span class="lv">' + esc(level) + '</span><span class="msg">' + esc(msg) + '</span>';
+        pane.appendChild(row);
+        pane.scrollTop = pane.scrollHeight;
+      }
+    }
+    if (state.drawer === 'console') renderDrawer();
+  };
+
+  function refresh() {
+    state.elements = null; state.network = null; state.application = null;
+    var t = state.tab;
+    if (t === 'elements') act('devtoolsQuery', 'elements');
+    else if (t === 'network') act('devtoolsQuery', 'network');
+    else if (t === 'application') act('devtoolsQuery', 'application');
+    render();
+  }
+
+  function runEval() {
+    var input = $('evalInput');
+    var code = input.value.trim();
+    if (!code) return;
+    state.evalHistory.push({ code: code, result: null });
+    state.evalIndex = -1;
+    input.value = '';
+    act('devtoolsEval', code);
+  }
+
+  // ---- events ----
+  qsa('.tab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.tab = b.getAttribute('data-t');
+      $('pane').scrollTop = 0;
+      if (state.tab === 'console') {
+        render();
+      } else if (state.tab === 'elements' && state.elements == null) {
+        render(); act('devtoolsQuery', 'elements');
+      } else if (state.tab === 'network' && state.network == null) {
+        render(); act('devtoolsQuery', 'network');
+      } else if (state.tab === 'application' && state.application == null) {
+        render(); act('devtoolsQuery', 'application');
+      } else {
+        render();
+      }
+    });
+  });
+  qsa('.dtab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var name = b.getAttribute('data-d');
+      state.drawer = state.drawer === name ? '' : name;
+      renderDrawer();
+      if (state.drawer === 'console') act('devtoolsQuery', 'console');
+    });
+  });
+  $('dclose').addEventListener('click', function () { state.drawer = ''; renderDrawer(); });
+  $('refreshBtn').addEventListener('click', refresh);
+  $('openBtn').addEventListener('click', function () { act('devtoolsShowTarget'); });
+  $('evalBtn').addEventListener('click', runEval);
+  $('evalInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); runEval(); }
+    else if (e.key === 'ArrowUp' && state.evalHistory.length) {
+      e.preventDefault();
+      if (state.evalIndex < 0) state.evalIndex = state.evalHistory.length;
+      if (state.evalIndex > 0) state.evalIndex--;
+      $('evalInput').value = state.evalHistory[state.evalIndex].code;
+    }
+  });
+
+  loadInfo();
+  render();
+  act('devtoolsQuery', 'elements');
+  setInterval(loadInfo, 900);
+})();
+</script>
+</body>
+</html>

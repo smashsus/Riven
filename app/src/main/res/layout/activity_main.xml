@@ -3,7 +3,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_ambient"
+    android:background="@color/page"
     android:clipChildren="false"
     android:clipToPadding="false"
     android:fitsSystemWindows="true">
@@ -15,80 +15,95 @@
         android:clipToPadding="false"
         android:orientation="vertical">
 
-        <!-- Compact Chromium-style top toolbar: shields, URL pill, new tab, extensions -->
+        <!-- Single floating address pill: [extensions] [engine/site] [Search or type URL] [tabs] [⋮] -->
         <LinearLayout
             android:id="@+id/top_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingLeft="8dp"
-            android:paddingTop="6dp"
-            android:paddingRight="8dp"
-            android:paddingBottom="6dp">
-
-            <FrameLayout
-                android:id="@+id/shield_button"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/bg_shield_button"
-                android:clickable="true"
-                android:contentDescription="@string/shield_description"
-                android:elevation="4dp"
-                android:focusable="true">
-
-                <ImageView
-                    android:id="@+id/shield_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_shield"
-                    android:tint="@color/ink" />
-
-                <TextView
-                    android:id="@+id/shield_badge"
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
-                    android:layout_gravity="top|end"
-                    android:layout_marginTop="2dp"
-                    android:layout_marginEnd="1dp"
-                    android:background="@drawable/bg_shield_badge"
-                    android:gravity="center"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:textColor="@color/white"
-                    android:textSize="9sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
+            android:orientation="vertical"
+            android:paddingLeft="10dp"
+            android:paddingTop="7dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="7dp">
 
             <LinearLayout
                 android:id="@+id/url_pill"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_glass_pill"
-                android:elevation="4dp"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_url_pill"
+                android:elevation="3dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="10dp">
+                android:paddingStart="8dp"
+                android:paddingEnd="4dp">
 
                 <ImageView
-                    android:id="@+id/url_icon"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:id="@+id/btn_extensions"
+                    android:layout_width="38dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/extensions"
+                    android:focusable="true"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_search"
-                    android:tint="@color/ink_faint" />
+                    android:padding="8dp"
+                    android:src="@drawable/ic_extensions"
+                    android:tint="@color/ink" />
+
+                <FrameLayout
+                    android:id="@+id/lead_btn"
+                    android:layout_width="38dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="2dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <TextView
+                        android:id="@+id/engine_badge"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_circle_engine"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="G"
+                        android:textColor="@color/white"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/url_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_shield"
+                        android:tint="@color/ink"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/shield_badge"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="6dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/bg_shield_badge"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/white"
+                        android:textSize="9sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </FrameLayout>
 
                 <EditText
                     android:id="@+id/url_bar"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_marginStart="7dp"
+                    android:layout_marginStart="3dp"
                     android:layout_weight="1"
                     android:background="@null"
                     android:fontFamily="@font/inter"
@@ -101,65 +116,40 @@
                     android:selectAllOnFocus="true"
                     android:singleLine="true"
                     android:textColor="@color/ink"
-                    android:textColorHint="@color/ink_faint"
-                    android:textSize="14sp" />
-            </LinearLayout>
-
-            <FrameLayout
-                android:id="@+id/btn_new_tab"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_shield_button"
-                android:clickable="true"
-                android:contentDescription="@string/new_tab"
-                android:elevation="4dp"
-                android:focusable="true">
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_add"
-                    android:tint="@color/ink" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/btn_extensions"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_shield_button"
-                android:clickable="true"
-                android:contentDescription="@string/extensions"
-                android:elevation="4dp"
-                android:focusable="true">
-
-                <ImageView
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_extensions"
-                    android:tint="@color/ink" />
+                    android:textColorHint="@color/ink_soft"
+                    android:textSize="16.5sp" />
 
                 <TextView
-                    android:id="@+id/ext_badge"
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
-                    android:layout_gravity="top|end"
-                    android:layout_marginTop="2dp"
-                    android:layout_marginEnd="1dp"
-                    android:background="@drawable/bg_shield_badge"
+                    android:id="@+id/tab_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="26dp"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/bg_tab_count"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:textColor="@color/white"
-                    android:textSize="9sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
+                    android:minWidth="32dp"
+                    android:paddingLeft="6dp"
+                    android:paddingRight="6dp"
+                    android:text="1"
+                    android:textColor="@color/ink"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/btn_kebab"
+                    android:layout_width="38dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="1dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/menu"
+                    android:focusable="true"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_kebab"
+                    android:tint="@color/ink" />
+            </LinearLayout>
         </LinearLayout>
 
         <ProgressBar
@@ -172,11 +162,7 @@
             android:progressTint="@color/accent"
             android:visibility="gone" />
 
-        <!--
-          The page is full-bleed: it fills every pixel between the toolbars, edge to edge,
-          with no margins, rounding or elevation. This is the Chromium/Firefox Android
-          content model — the browser chrome frames the page instead of sitting around a card.
-        -->
+        <!-- Full-bleed page: no margins, no radius, no elevation between the bars. -->
         <FrameLayout
             android:id="@+id/browser_container"
             android:layout_width="match_parent"
@@ -184,110 +170,100 @@
             android:layout_weight="1"
             android:background="@color/white" />
 
-        <!-- Compact floating glass navigation pill -->
+        <!-- Floating white toolbar: Back, Forward, Home, Tabs, Tools. Hidden on internal pages. -->
         <LinearLayout
             android:id="@+id/nav_bar"
             android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:layout_marginLeft="12dp"
-            android:layout_marginRight="12dp"
-            android:layout_marginBottom="6dp"
-            android:background="@drawable/bg_nav_bar"
+            android:layout_height="56dp"
+            android:layout_marginLeft="18dp"
+            android:layout_marginRight="18dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_nav_white"
             android:baselineAligned="false"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:elevation="10dp"
+            android:elevation="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="5dp">
+            android:padding="4dp">
 
-            <LinearLayout
+            <ImageView
                 android:id="@+id/btn_back"
-                style="@style/NavItem">
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/back"
+                android:focusable="true"
+                android:padding="15dp"
+                android:src="@drawable/ic_arrow_back"
+                android:tint="@color/ink" />
 
-                <ImageView
-                    style="@style/NavIcon"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_back" />
-
-                <TextView
-                    style="@style/NavLabel"
-                    android:text="@string/back" />
-            </LinearLayout>
-
-            <LinearLayout
+            <ImageView
                 android:id="@+id/btn_forward"
-                style="@style/NavItem">
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/forward"
+                android:focusable="true"
+                android:padding="15dp"
+                android:src="@drawable/ic_arrow_forward"
+                android:tint="@color/ink" />
 
-                <ImageView
-                    style="@style/NavIcon"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_forward" />
-
-                <TextView
-                    style="@style/NavLabel"
-                    android:text="@string/forward" />
-            </LinearLayout>
-
-            <LinearLayout
+            <ImageView
                 android:id="@+id/btn_home"
-                style="@style/NavItem">
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/home"
+                android:focusable="true"
+                android:padding="15dp"
+                android:src="@drawable/ic_home"
+                android:tint="@color/ink" />
 
-                <ImageView
-                    style="@style/NavIcon"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_home" />
+            <ImageView
+                android:id="@+id/btn_refresh"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/refresh"
+                android:focusable="true"
+                android:padding="15dp"
+                android:src="@drawable/ic_refresh"
+                android:tint="@color/ink" />
 
-                <TextView
-                    style="@style/NavLabel"
-                    android:text="@string/home" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/btn_tabs"
-                style="@style/NavItem">
-
-                <ImageView
-                    style="@style/NavIcon"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_tabs" />
-
-                <TextView
-                    android:id="@+id/tabs_label"
-                    style="@style/NavLabel"
-                    android:text="@string/tabs" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/btn_menu"
-                style="@style/NavItem">
-
-                <ImageView
-                    style="@style/NavIcon"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_menu" />
-
-                <TextView
-                    style="@style/NavLabel"
-                    android:text="@string/menu" />
-            </LinearLayout>
+            <ImageView
+                android:id="@+id/btn_extensions_bottom"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/extensions"
+                android:focusable="true"
+                android:padding="15dp"
+                android:src="@drawable/ic_extensions"
+                android:tint="@color/ink" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Floating pills above the nav bar: active downloads and auto-detected media -->
+    <!-- Floating pills over the page: active downloads and auto-detected media -->
     <TextView
         android:id="@+id/download_chip"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="108dp"
+        android:layout_marginBottom="104dp"
         android:background="@drawable/bg_pill_dark"
         android:clickable="true"
+        android:ellipsize="end"
         android:elevation="10dp"
         android:focusable="true"
         android:fontFamily="@font/inter"
@@ -297,7 +273,6 @@
         android:paddingRight="16dp"
         android:paddingBottom="9dp"
         android:singleLine="true"
-        android:ellipsize="end"
         android:textColor="@color/white"
         android:textSize="12.5sp"
         android:textStyle="bold"
@@ -308,9 +283,10 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="72dp"
+        android:layout_marginBottom="68dp"
         android:background="@drawable/bg_pill_dark"
         android:clickable="true"
+        android:ellipsize="end"
         android:elevation="10dp"
         android:focusable="true"
         android:fontFamily="@font/inter"
@@ -320,7 +296,6 @@
         android:paddingRight="16dp"
         android:paddingBottom="9dp"
         android:singleLine="true"
-        android:ellipsize="end"
         android:textColor="@color/white"
         android:textSize="12.5sp"
         android:textStyle="bold"

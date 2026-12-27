@@ -1,20 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Liquid Glass tokens: a single grey ramp for structure, one accent for state. -->
-    <color name="page">#F1F2F6</color>
-    <color name="ink">#15161A</color>
-    <color name="ink_soft">#9915161A</color>
-    <color name="ink_faint">#6615161A</color>
-    <color name="accent">#7C5CE6</color>
-    <color name="accent_soft">#1F7C5CE6</color>
+    <!-- Riven 0.4 palette: light grey canvas, white cards, one rose accent, night home. -->
+    <color name="page">#F4F4F6</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#1D1D1F</color>
+    <color name="ink_soft">#8A8A8E</color>
+    <color name="ink_faint">#A0A0A6</color>
+    <color name="accent">#F0516B</color>
+    <color name="accent_dark">#D93954</color>
+    <color name="accent_soft">#1AF0516B</color>
+    <color name="accent_tint">#FCE8EC</color>
     <color name="accent_warm">#FF7A45</color>
-    <color name="glass">#C7FFFFFF</color>
-    <color name="glass_strong">#E0FFFFFF</color>
-    <color name="glass_edge">#F2FFFFFF</color>
+    <color name="dark_home">#030814</color>
+    <color name="chip">#F1F1F4</color>
+    <color name="divider">#ECECEF</color>
+    <color name="outline">#2B2B2E</color>
+
+    <!-- Legacy glass tokens still referenced by older drawables. -->
+    <color name="glass">#F2FFFFFF</color>
+    <color name="glass_strong">#FAFFFFFF</color>
+    <color name="glass_edge">#FFFFFF</color>
     <color name="hairline">#14000000</color>
     <color name="loop_hairline">#1F000000</color>
     <color name="white">#FFFFFF</color>
-    <color name="launcher_bg">#F1F2F6</color>
+    <color name="launcher_bg">#F4F4F6</color>
     <color name="blob_warm">#8CFFD0B8</color>
     <color name="blob_lilac">#667C5CE6</color>
     <color name="blob_cyan">#4D74D8F0</color>

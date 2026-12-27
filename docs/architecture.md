@@ -173,3 +173,39 @@ The old dashboard `open(action)` and `stats()` bridge methods were removed along
 ## Build
 
 `scripts/build.sh` performs the classic four steps: `aapt2 compile/link` with generated `R.java`, `javac` against `android.jar`, `d8` to dex, then package + `zipalign` + `apksigner`. There is no dependency resolution and no resource shrinking, so builds are fast and reproducible on any machine with SDK build-tools.
+
+
+## Internal pages, bridge and DevTools (0.4.0)
+
+Riven bundles five asset pages under `assets/riven/`: `home.html`, `settings.html`, `extensions.html`, `store.html` and `devtools.html`. Pseudo-URLs are resolved in `MainActivity.resolveUrl()`: `riven://home`, `riven://settings`, `riven://extensions`, `riven://store` (with optional `?q=`), and any `devtools://...` URL map to those assets. `shouldOverrideUrlLoading()` intercepts the pseudo-schemes for links, and `navigateFromOmnibox()` accepts them directly. `isFullPage()` hides the floating address pill for settings/store/devtools; Home tints the root, status bar and navigation bar `#030814`.
+
+`RivenBridge` exposes `pageData(page)` and `pageAction(action, arg)` in addition to translate/search/log/version. The bridge methods run on a WebView background thread; `pageData` hops to the UI thread with a `CountDownLatch` (2 s cap) because both trust checks and data reads touch WebView/UI state. **Security:** every data/action call is rejected unless `web.getUrl()` starts with `file:///android_asset/riven/` at the moment of the call. A web page that somehow reaches the bridge only gets `translate`, `log`, `search` and `version`.
+
+- `homeData()`: wallpaper, shortcut visibility, selected engine, up to 8 bookmarks as shortcuts.
+- `settingsData()`: engine list + index, every `Prefs` toggle, rule/cosmetic counts, extension/password/bookmark/history counts, imported-list state.
+- `extensionsData()`: `ExtensionManager.describe()` per extension (id, name, version, description, enabled, script count, manifest version, userscript flag).
+- `devtoolsData()`: target URL/title/host/incognito/blocked count and the target tab's console ring buffer.
+
+Actions cover opening URLs/internal pages, back/home/search, engine popup/selection, `setting=key=value` (reloads the shield engine where needed), clear data, passwords, block lists, custom/imported filters, store search/detail/install, extension toggle/remove/file install, DevTools eval/query/console/elements/network/application/info/show-target, share, tabs, find, about, downloads, translate, reader, toast, fullscreen, default-browser settings and invite.
+
+### WebStore
+
+`WebStore` is dependency-free (`HttpURLConnection` + regex). Requests use a desktop Chrome 124 UA with `?hl=en`; the store redirects mobile UAs to `/unsupported`. Search goes to `/search/<query>?hl=en`; browse to `/category/extensions?hl=en`. Parsing splits on `data-item-id="<32-char [a-p] id>"` and reads within each card: `href="./detail/<slug>/<id>"`, name from `<h2>` or `<p class="GzKZcb" title=...>`, icon `<img>` carrying class `kWgbMe`/`JfY1vd` (the `src` precedes the class on the same tag), publisher and rating spans. Detail pages fill description/og:image; installs reuse `ExtensionManager.installFromChromeWebStore(id)` (clients2 update2 CRX endpoint, CRX3→ZIP, manifest parsing, content-script injection). Network calls for search/detail/install run on daemon threads and return via `window.__rivenStoreResult / __rivenStoreDetail / __rivenStoreInstalled`.
+
+### DevTools page
+
+`openDevtoolsFor(target)` creates a new tab, registers `devtoolsTargets.put(devtoolsWeb, targetWeb)` before loading `devtools.html`, and selects it. The page polls `pageData('devtools')` every 900 ms for live logs/status; `devtoolsQuery(kind)` and `devtoolsEval(code)` call `evaluateJavascript` on the target WebView and relay results back through `window.__rivenDevtoolsData(kind, payload)`. Elements returns a 30 KB DOM snapshot, Network returns `performance.getEntriesByType('resource')`, Application returns URL/title/cookie/storage keys, Console captures `devtools.js` output plus evaluated results. Lighthouse, Sources, Performance and Memory tabs are explanatory placeholders pointing at desktop `chrome://inspect` where a full front-end is required. The legacy native DevTools dialog code remains for compatibility but the menu now opens the page.
+
+## Engine plan — Linux VM
+
+Riven 0.4.0 still uses Android's system WebView for rendering. The requested “Linux VM instead of Android Runtime” engine is **not implemented and not faked**:
+
+- Shipping a working Linux VM browser requires a userland (Debian/Ubuntu rootfs, ~200–400 MB unpacked), a PRoot/proot-distro-style loader or a real hypervisor (Android 13+ `pKVM`/AVF is not available on minSdk 29 devices), plus a Chromium build for the guest architecture (another ~150–300 MB) and an X/Wayland/VNC or headless-surface forwarding path into the Android view. None of these fit the current ~1 MB Gradle-free APK with no third-party dependencies.
+- A Termux-hosted proot rootfs on a developer device is not reachable from an ordinary app sandbox: Riven cannot read another app's private `files/usr` tree, and `proot` needs a bundled executable plus an extracted rootfs in Riven's own data dir.
+- Feasible staged path if this becomes the priority:
+  1. **Engine abstraction**: route `Tab` rendering behind an `Engine` interface with the current WebView implementation; add a second local endpoint (loopback HTTP/WebSocket) for a companion runtime.
+  2. **Companion runtime**: package a small bootstrap that downloads a pinned rootfs + Chromium tarball on first run (with hash/signature checks), unpacks into `filesDir/engine/`, and starts `proot` via a bundled native executable or an imported Termux binary. The APK stays small; first-run download is large and x86/ARM64 specific.
+  3. **Display bridge**: Chromium headless with CDP; forward screencast frames and input events over the loopback endpoint into an Android Surface/Canvas view, or run a local noVNC-style client in the existing WebView as an interim.
+  4. **Security**: the Linux engine runs as the app UID either way; keep the same Shields/extension hooks by injecting via CDP, and never expose the loopback endpoint beyond 127.0.0.1.
+
+Until step 1–3 exist, `docs/architecture.md` and the README state plainly that the engine is Android WebView.

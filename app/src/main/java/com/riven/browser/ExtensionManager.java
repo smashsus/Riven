@@ -103,6 +103,25 @@ public final class ExtensionManager {
         return prefs.extensionEnabled(ext.id, true);
     }
 
+    /** Serialises an installed extension for the riven://extensions page. */
+    public JSONObject describe(Extension ext) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("id", ext.id);
+            o.put("name", ext.name == null || ext.name.isEmpty() ? "Unnamed extension" : ext.name);
+            o.put("version", ext.version);
+            o.put("description", ext.description == null ? "" : ext.description);
+            o.put("userscript", ext.userscript);
+            o.put("enabled", isEnabled(ext));
+            int scripts = 0;
+            for (ContentScript cs : ext.scripts) scripts += cs.js.size();
+            o.put("scripts", scripts);
+            o.put("manifestVersion", ext.manifestVersion);
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
     public void setEnabled(Extension ext, boolean enabled) {
         prefs.setExtensionEnabled(ext.id, enabled);
     }

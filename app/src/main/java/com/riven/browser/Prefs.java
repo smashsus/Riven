@@ -113,4 +113,30 @@ public final class Prefs {
     public void setDevtoolsEnabled(boolean enabled) {
         sp.edit().putBoolean("devtools_enabled", enabled).apply();
     }
+
+    // ---- home appearance ----
+
+    public String wallpaper() {
+        return sp.getString("home_wallpaper", "mountain");
+    }
+
+    public void setWallpaper(String name) {
+        sp.edit().putString("home_wallpaper", name == null ? "mountain" : name).apply();
+    }
+
+    public boolean showShortcuts() {
+        return sp.getBoolean("home_shortcuts", true);
+    }
+
+    public void setShowShortcuts(boolean show) {
+        sp.edit().putBoolean("home_shortcuts", show).apply();
+    }
+
+    public boolean notificationsEnabled() {
+        return sp.getBoolean("notifications_enabled", true);
+    }
+
+    public void setNotificationsEnabled(boolean enabled) {
+        sp.edit().putBoolean("notifications_enabled", enabled).apply();
+    }
 }

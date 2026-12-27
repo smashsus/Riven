@@ -4,7 +4,9 @@
 
 Riven is an independent clean-room project. Its feature set was guided by reverse-engineering a reference Chromium-derived browser APK, then rebuilding the useful parts as readable, auditable Java and JavaScript. See [`docs/reverse-engineering.md`](docs/reverse-engineering.md) for that analysis and [`docs/features.md`](docs/features.md) for the parity map.
 
-The interface follows a **Liquid Glass** direction adopted from [Lelonio/Square](https://github.com/Lelonio/Square): soft ambient color, floating translucent pills, big corners, Inter typography and a single accent. See [`docs/design.md`](docs/design.md) for the token system and component specs.
+**0.4.0 — reference-matched UI.** The chrome now follows the seven supplied reference screens: dark starfield/mountain home with the oversized **Riven** wordmark and shortcut grid; a white floating address pill (extensions puzzle, Shields, omnibox, tab count, kebab); a top-right tune button that opens the engine-selection dropdown (logo, name, domain, checkmark); a rounded bottom-sheet menu with Favourites / History / Downloads / Playlist tiles, a tinted *Set Riven as Default Browser* row, Passwords, Settings and a five-icon quick pill; a full-screen Settings page; `riven://extensions` manager; `riven://store` **Riven Extensions** storefront backed by the live Chrome Web Store; and a full-tab `devtools://` page. The palette switched to a light grey canvas, white cards and a single rose accent (`#F0516B`). See [`docs/design.md`](docs/design.md).
+
+> **Rendering engine / Linux VM:** Riven still renders with the system Android WebView. Moving to a Linux VM engine (proot + rootfs + Chromium) is **not implemented** in 0.4.0 — it cannot be shipped in a ~1 MB Gradle-free APK without bundling a multi-hundred-MB runtime and rootfs. The feasible next step is a Termux-style companion rootfs downloaded on first run and driven over a local bridge; details and constraints are in [`docs/architecture.md`](docs/architecture.md#engine-plan--linux-vm).
 
 ## Features
 
@@ -28,8 +30,13 @@ The interface follows a **Liquid Glass** direction adopted from [Lelonio/Square]
 | **Password manager** | Menu → *Passwords* or Settings → Passwords. Add/edit/delete credentials, generate 20-char random passwords, copy username/password, and *Fill on this page* injects credentials into the login form (native value setter + input/change events so React/Vue forms pick them up). Passwords are encrypted with AES-256-GCM using a key in AndroidKeyStore; vault lives in `filesDir/passwords.json` and is excluded from backup. |
 | **Search engines** | 9 built-ins (Google, DuckDuckGo, Bing, Brave, Startpage, Ecosia, Qwant, Yahoo, Wikipedia) plus unlimited custom engines (name + URL template with `%s` or `{query}`). Settings → Search engine shows a radio list; *Add engine* / *Remove custom*. The new-tab pill and omnibox both use the selected engine. |
 | **Privacy posture** | No analytics, no crash reporting, no remote config, no ad IDs. Only `INTERNET` and `ACCESS_NETWORK_STATE` are requested. |
-| **New tab** | Deliberately minimal: ambient backdrop, "New tab" eyebrow, oversized **Riven** wordmark and one big glass search pill. No stats, cards or dashboard — the omnibox and top-bar buttons handle everything else. |
-| **Liquid Glass chrome** | Compact top toolbar (Shields circle, glass URL pill, new-tab (+) circle, extensions puzzle circle) and a 58 dp floating glass nav pill with five items, following the Chromium/Firefox Android pattern of a full-width page framed tightly by chrome. The ambient peach/lilac/cyan wash shows only around the toolbars. All dialogs are translucent rounded glass panels with dark pill actions. |
+| **Home** | Dark night-mountain/starfield backdrop (4 wallpapers), giant **Riven** wordmark, 4-column shortcut grid with favicons (bookmarks when present, sensible defaults otherwise) and a page-down chevron. A floating circular tune button top-right opens the engine selector. |
+| **Floating chrome** | White rounded address pill over the page: extensions puzzle, Shields glyph with blocked-count badge, borderless omnibox, boxed tab count (opens the thumbnail tab rail) and kebab. The kebab opens a bottom sheet (4 pink-icon tiles, default-browser row, passwords, Settings, extras and a 5-icon quick pill: forward, bookmark, close tab, extensions, refresh). On ordinary web pages a floating bottom nav pill adds back, forward, home, refresh and extensions; it hides on home and internal pages. Incognito tabs get a dark pill. |
+| **Engine selection** | Tapping the tune button on Home (or the leading pill control while on Home) drops a white rounded card under the top-right corner listing every search engine with a coloured logo, name, domain and pink checkmark on the active one; selecting switches the omnibox/search engine instantly. |
+| **Settings page** | Full-screen `riven://settings` with the reference three sections: GENERAL (Search Engine, Appearance with 4 wallpapers, Extensions Beta, Video Settings, Download Settings, Accessibility/fullscreen), PRIVACY & SECURITY (Privacy Guard with every block-list toggle, filters, Lock Access/passwords, Manage Personal Data/clear data) and ABOUT (Set as Default Browser, Notifications, Invite Friends). White rounded group cards, line icons, trailing arrow circles, live values. |
+| **Riven Extensions store** | Full-screen `riven://store` titled *Riven Extensions* in rose accent, layout toggle (4-column grid ⇄ list), Chrome Web Store search, category chips, skeleton loaders, and a detail sheet with description, ID and one-tap **Install** — the signed CRX is fetched from Google's update service and installed by `ExtensionManager`. Store HTML is parsed by `WebStore` using a desktop Chrome UA (the store blocks mobile UAs). |
+| **Extensions manager** | `riven://extensions` (reference browser's extensions page layout): search, Developer mode switch, `(from .zip/.crx/.user.js)` file install, Update, extension cards with letter icon + script badge, name/version, description, `ID: <hash>`, inspect-views line, pink outline Details/Remove buttons, reload and pink enable toggle. |
+| **DevTools** | Full-tab `devtools://devtools/bundled/devtools_app.html` page styled like desktop Chrome DevTools: Lighthouse, Elements, Sources, Network (⚠ blocked count), Security, Performance, Memory, Console, Application tabs; inspected URL toolbar; a real Console with live capture and JS evaluation in the inspected page; Elements DOM snapshot; Network resource timings; Application storage/cookies; bottom drawer with Console, Issues, Network conditions, Request conditions and Quick source. The tab keeps its own console ring buffer; remote debugging via `chrome://inspect` still available. |
 
 Min SDK 29 (Android 10), target SDK 34. About 1 MB as a debug APK (the bundled Inter font is most of it) — no bundled engine, uses the system WebView.
 
@@ -38,7 +45,7 @@ Min SDK 29 (Android 10), target SDK 34. About 1 MB as a debug APK (the bundled I
 Grab the artifact from a [GitHub Actions](../../actions) run, or build locally:
 
 ```bash
-adb install -r dist/riven-0.3.0-debug.apk
+adb install -r dist/riven-0.4.0-debug.apk
 ```
 
 ## Build
@@ -64,20 +71,16 @@ CI: `.github/workflows/android.yml` builds the APK on pushes and pull requests a
 
 ## Usage
 
-- **New tab** → type in the big search pill or URL bar. Nothing else on the page.
-- **Top bar** → Shields circle, URL pill, **+** new tab (long-press = private tab), **extensions** puzzle (badge shows installed count). The Tabs item in the bottom bar opens the thumbnail preview rail, which also has a *Private tab* card.
-- **Menu** (bottom pill) → New tab, New incognito tab, Tabs preview, Fullscreen, Passwords, translate, reader, find, DevTools, detected media, extensions, ZIP extraction, bookmarks, history, downloads, share, settings, about.
-- **Incognito** → dark ink URL pill with "Search privately or enter URL"; private tabs are marked in the preview rail; closing the last one wipes private browsing data.
-- **Passwords** → add/generate/edit credentials; entries matching the current host are marked ● and can *Fill on this page*; or copy username / password.
-- **Search engines** → Settings → Search engine: pick from 9 built-ins or add a custom engine with a `%s` URL template.
-- **Shields circle** (top-left) → per-page and session block counts → *Block lists & toggles* to switch built-in / custom / imported / cosmetic / master blocking individually, or reset counters. It shows an accent badge when content was blocked.
-- **Extensions** → *Add extension*: install from Chrome Web Store (link or ID), import `.zip` / `.crx` / `.user.js`, or install bundled samples.
-- **Media** → just browse. When a page requests video/audio, the auto-detected pill appears; tap it.
-- **Downloads** → tap the progress pill, or Menu → Downloads. Browse `Download/Riven/` folders, open/share/delete files, cancel active transfers, clear finished history.
-- **DevTools** → Menu → DevTools for console + JS prompt; enable *DevTools & remote debugging* in Settings to attach Chrome desktop via `chrome://inspect`.
-- **Settings** → cycle search engine, block lists & toggles, edit custom filters, import a remote filter list, toggle DevTools/remote debugging, inspect rule counts.
-
-Try the starter extension on `https://example.com` or Wikipedia: it adds a clickable visit counter. The demo userscript adds a badge on `example.com`.
+- **Home** → type in the top pill. The floating tune button (top-right) or the leading shield while on Home opens the engine dropdown. Shortcuts open sites in the current tab; bookmarks appear first.
+- **Top pill** → extensions puzzle (opens `riven://extensions`), Shields glyph + blocked count, omnibox, boxed tab count (opens the thumbnail tab rail with *Private tab* card), kebab (bottom-sheet menu).
+- **Menu sheet** → Favourites, History, Downloads, Playlist tiles; *Set Riven as Default Browser*; Passwords & autofill; Settings; extras (new tab, new private tab, DevTools, find, share, fullscreen); quick pill (forward, bookmark current page, close tab, extensions, refresh).
+- **Web pages** → bottom nav pill offers back, forward, home, refresh and extensions; tap the Shields glyph for per-page/session counts and *Block lists & toggles*.
+- **Incognito** → dark pill with "Search privately or type URL"; no history, no form autofill, no disk cache; closing the last private tab wipes cookies/storage/form data.
+- **Settings** → `riven://settings` or menu sheet. Search engine, wallpapers, extensions, downloads, fullscreen, Privacy Guard, passwords (AES-256-GCM vault, fill on page), clear data, default browser, notifications, invite.
+- **Riven Extensions** → `riven://store` or puzzle → Open store. Search or browse the real Chrome Web Store, tap an extension, read its description and Install. Updates work by reinstalling from the store; sideload `.zip`/`.crx`/`.user.js` from the manager.
+- **Extensions manager** → `riven://extensions`: search, Developer mode, install from file, enable/disable, remove, IDs and injected-script counts.
+- **DevTools** → menu sheet → DevTools opens a devtools tab inspecting the current page: live Console + JS prompt, Elements, Network, Application, Security info and drawer. Enable *DevTools* in Settings for remote `chrome://inspect`.
+- **Media / Downloads** → browse; media pill appears for HLS/DASH/direct media; progress pill opens the `Download/Riven/` folder browser with 32-chunk transfers.
 
 ## Project layout
 
@@ -92,7 +95,8 @@ app/src/main/
     ExtensionManager.java    MV3/MV2 + userscript install & injection
     ArchiveManager.java      safe ZIP extraction via MediaStore
     TranslationManager.java  translate endpoint client
-    RivenBridge.java         JS bridge: translate, new-tab search, console log
+    RivenBridge.java         JS bridge: translate, search, console log, pageData/pageAction
+    WebStore.java            Chrome Web Store search/detail/CRX client (desktop UA parser)
     Downloader.java          32-chunk ranged HTTP downloader + MediaStore publish
     PasswordStore.java       AES-256-GCM password vault (AndroidKeyStore)
     SearchEngines.java       built-in + custom search engine registry
@@ -101,7 +105,11 @@ app/src/main/
     UrlUtils.java            omnibox/search/URL helpers
     Prefs.java               typed SharedPreferences wrapper
   assets/riven/
-    home.html                minimal Liquid Glass new-tab page
+    home.html                dark starfield home: wordmark, shortcuts, tune button
+    settings.html            full-screen riven://settings page
+    extensions.html          riven://extensions manager page
+    store.html               Riven Extensions storefront (riven://store)
+    devtools.html            devtools:// page (Console, Elements, Network, Application)
     fonts/inter.ttf          Inter for web surfaces (SIL OFL)
     filters.txt              starter filter list
     translate.js             in-page translator
