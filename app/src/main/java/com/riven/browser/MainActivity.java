@@ -36,8 +36,10 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebViewDatabase;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -71,6 +73,14 @@ public class MainActivity extends Activity {
     private static final int REQ_EXTRACT_ZIP = 1002;
     private static final int REQ_FILE_CHOOSER = 1003;
 
+    private static final int BASE_UI_FLAGS = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+
+    private static final int IMMERSIVE_FLAGS = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+
     private static final String[] LANG_CODES = {"hi", "en", "es", "fr", "de", "ar", "zh", "ja", "ko", "ru", "pt", "id", "bn", "ta", "te", "mr", "ur", "tr", "it"};
     private static final String[] LANG_NAMES = {"Hindi", "English", "Spanish", "French", "German", "Arabic", "Chinese", "Japanese", "Korean", "Russian", "Portuguese", "Indonesian", "Bengali", "Tamil", "Telugu", "Marathi", "Urdu", "Turkish", "Italian"};
 
@@ -80,6 +90,7 @@ public class MainActivity extends Activity {
         String title = "New tab";
         String host = "";
         int blocked = 0;
+        boolean incognito = false;
         final List<String> logs = new ArrayList<>();
 
         Tab(WebView web) {
@@ -103,7 +114,13 @@ public class MainActivity extends Activity {
     private MediaSniffer mediaSniffer;
     private HistoryStore historyStore;
     private Downloader downloader;
+    private PasswordStore passwordStore;
 
+    private FrameLayout rootLayout;
+    private LinearLayout topBar;
+    private LinearLayout navBar;
+    private LinearLayout urlPill;
+    private ImageView urlIcon;
     private EditText urlBar;
     private ProgressBar progress;
     private ImageView shieldIcon;
@@ -113,6 +130,11 @@ public class MainActivity extends Activity {
     private TextView downloadChip;
     private TextView tabsLabel;
     private FrameLayout container;
+
+    // Fullscreen / immersive state
+    private boolean immersive;
+    private View fullscreenView;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
 
     private final List<Tab> tabs = new ArrayList<>();
     private final Map<WebView, Tab> tabByWeb = new ConcurrentHashMap<>();
@@ -145,9 +167,15 @@ public class MainActivity extends Activity {
         mediaSniffer = app.mediaSniffer();
         historyStore = app.historyStore();
         downloader = app.downloader();
+        passwordStore = new PasswordStore(this);
         WebView.setWebContentsDebuggingEnabled(prefs.devtoolsEnabled());
 
         setContentView(R.layout.activity_main);
+        rootLayout = findViewById(R.id.root);
+        topBar = findViewById(R.id.top_bar);
+        navBar = findViewById(R.id.nav_bar);
+        urlPill = findViewById(R.id.url_pill);
+        urlIcon = findViewById(R.id.url_icon);
         urlBar = findViewById(R.id.url_bar);
         progress = findViewById(R.id.progress);
         shieldIcon = findViewById(R.id.shield_icon);
@@ -157,6 +185,7 @@ public class MainActivity extends Activity {
         downloadChip = findViewById(R.id.download_chip);
         tabsLabel = findViewById(R.id.tabs_label);
         container = findViewById(R.id.browser_container);
+        setupWindowChrome();
 
         downloader.setListener(new Downloader.Listener() {
             @Override
@@ -201,7 +230,13 @@ public class MainActivity extends Activity {
             showMenu();
         });
         findViewById(R.id.shield_button).setOnClickListener(v -> showShieldsDialog());
-        findViewById(R.id.btn_new_tab).setOnClickListener(v -> createTab(null, true));
+        View newTabBtn = findViewById(R.id.btn_new_tab);
+        newTabBtn.setOnClickListener(v -> createTab(null, true));
+        newTabBtn.setOnLongClickListener(v -> {
+            createTab(null, true, true);
+            toast("New private tab");
+            return true;
+        });
         findViewById(R.id.btn_extensions).setOnClickListener(v -> showExtensionsDialog());
         mediaChip.setOnClickListener(v -> showMediaDialog());
         downloadChip.setOnClickListener(v -> showDownloadsDialog());
@@ -221,6 +256,60 @@ public class MainActivity extends Activity {
         handleIntent(intent);
     }
 
+    // ---------------------------------------------------- window / chrome
+
+    @SuppressWarnings("deprecation")
+    private void setupWindowChrome() {
+        // Normal mode keeps the status/navigation bars in the page colour so the
+        // full-bleed page sits cleanly between the toolbars.
+        getWindow().setStatusBarColor(getColor(R.color.page));
+        getWindow().setNavigationBarColor(getColor(R.color.page));
+        getWindow().getDecorView().setSystemUiVisibility(BASE_UI_FLAGS);
+        rootLayout.setFitsSystemWindows(true);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void updateChromeMode() {
+        boolean hidden = immersive || fullscreenView != null;
+        int vis = hidden ? View.GONE : View.VISIBLE;
+        topBar.setVisibility(vis);
+        navBar.setVisibility(vis);
+        if (hidden) {
+            progress.setVisibility(View.GONE);
+            mediaChip.setVisibility(View.GONE);
+            downloadChip.setVisibility(View.GONE);
+        } else {
+            updateMediaChip();
+            updateDownloadChip();
+            boolean loading = current != null && current.web.getProgress() < 100;
+            progress.setVisibility(loading ? View.VISIBLE : View.GONE);
+        }
+        rootLayout.setFitsSystemWindows(!hidden);
+        if (hidden) {
+            getWindow().getDecorView().setSystemUiVisibility(IMMERSIVE_FLAGS);
+        } else {
+            getWindow().setStatusBarColor(getColor(R.color.page));
+            getWindow().setNavigationBarColor(getColor(R.color.page));
+            getWindow().getDecorView().setSystemUiVisibility(BASE_UI_FLAGS);
+        }
+        rootLayout.requestApplyInsets();
+        rootLayout.requestLayout();
+    }
+
+    private void toggleImmersive() {
+        immersive = !immersive;
+        updateChromeMode();
+        if (immersive) toast("Fullscreen · swipe from edge or press Back to exit");
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && (immersive || fullscreenView != null)) {
+            getWindow().getDecorView().setSystemUiVisibility(IMMERSIVE_FLAGS);
+        }
+    }
+
     private void handleIntent(Intent intent) {
         if (intent == null) return;
         String action = intent.getAction();
@@ -233,9 +322,14 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- tabs
 
     private Tab createTab(String url, boolean select) {
+        return createTab(url, select, false);
+    }
+
+    private Tab createTab(String url, boolean select, boolean incognito) {
         WebView web = new WebView(this);
-        configureWebView(web);
+        configureWebView(web, incognito);
         Tab tab = new Tab(web);
+        tab.incognito = incognito;
         tabByWeb.put(web, tab);
         container.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -258,9 +352,29 @@ public class MainActivity extends Activity {
         urlBar.setText(home ? "" : tab.url);
         progress.setVisibility(tab.web.getProgress() < 100 ? View.VISIBLE : View.GONE);
         progress.setProgress(tab.web.getProgress());
+        applyTabChrome(tab);
         updateShield();
         updateNavState();
         updateMediaChip();
+    }
+
+    /** Signals private browsing on the URL pill and omnibox hint. */
+    private void applyTabChrome(Tab tab) {
+        boolean priv = tab != null && tab.incognito;
+        if (urlPill != null) {
+            urlPill.setBackgroundResource(priv ? R.drawable.bg_pill_dark : R.drawable.bg_glass_pill);
+        }
+        int ink = getColor(R.color.ink);
+        int white = Color.WHITE;
+        int hintPriv = Color.parseColor("#B3FFFFFF");
+        urlBar.setTextColor(priv ? white : ink);
+        urlBar.setHintTextColor(priv ? hintPriv : getColor(R.color.ink_faint));
+        urlBar.setHint(priv ? getString(R.string.url_hint_private) : getString(R.string.url_hint));
+        if (urlIcon != null) {
+            urlIcon.setImageTintList(ColorStateList.valueOf(priv ? hintPriv : getColor(R.color.ink_faint)));
+        }
+        if (current == tab && isHome(tab.url)) urlBar.setText("");
+        updateTabCountLabel();
     }
 
     private void updateNavState() {
@@ -281,6 +395,7 @@ public class MainActivity extends Activity {
         int idx = tabs.indexOf(tab);
         if (idx < 0) return;
         boolean wasCurrent = tab == current;
+        boolean wasIncognito = tab.incognito;
         tabs.remove(idx);
         tabByWeb.remove(tab.web);
         container.removeView(tab.web);
@@ -291,8 +406,71 @@ public class MainActivity extends Activity {
         } else if (wasCurrent) {
             selectTab(tabs.get(Math.min(idx, tabs.size() - 1)));
         }
+        if (wasIncognito && !hasIncognitoTabs()) {
+            clearPrivateData();
+        }
         updateTabCountLabel();
         updateMediaChip();
+    }
+
+    private boolean hasIncognitoTabs() {
+        for (Tab t : tabs) if (t.incognito) return true;
+        return false;
+    }
+
+    /**
+     * Called when the last private tab closes. WebView's cookie jar and web storage
+     * are process-wide, so private data cannot be isolated per tab: Riven clears
+     * cookies, localStorage/IndexedDB, form data and HTTP auth for the app, then
+     * restores the cookies of regular tabs that are still open.
+     */
+    private void clearPrivateData() {
+        final CookieManager cm = CookieManager.getInstance();
+        final List<String> savedUrls = new ArrayList<>();
+        final List<String> savedCookies = new ArrayList<>();
+        for (Tab t : tabs) {
+            if (t.incognito || !UrlUtils.isHttp(t.url)) continue;
+            try {
+                String c = cm.getCookie(t.url);
+                if (c != null && !c.isEmpty()) {
+                    savedUrls.add(t.url);
+                    savedCookies.add(c);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            cm.removeAllCookies(result -> {
+                for (int i = 0; i < savedUrls.size(); i++) {
+                    try {
+                        cm.setCookie(savedUrls.get(i), savedCookies.get(i));
+                    } catch (Exception ignored) {
+                    }
+                }
+                cm.flush();
+            });
+        } catch (Exception ignored) {
+        }
+        try {
+            WebStorage.getInstance().deleteAllData();
+        } catch (Exception ignored) {
+        }
+        try {
+            WebViewDatabase db = WebViewDatabase.getInstance(this);
+            db.clearFormData();
+            db.clearHttpAuthUsernamePassword();
+            db.clearUsernamePassword();
+        } catch (Exception ignored) {
+        }
+        for (Tab t : tabs) {
+            if (!t.incognito) {
+                try {
+                    t.web.clearCache(true);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        toast("Private tabs closed · browsing data cleared");
     }
 
     private boolean isHome(String url) {
@@ -314,7 +492,7 @@ public class MainActivity extends Activity {
     }
 
     private void navigateFromOmnibox(String raw) {
-        String url = UrlUtils.normalizeInput(raw, prefs.searchEngine());
+        String url = SearchEngines.normalizeInput(prefs, raw);
         openUrlInCurrent(url);
     }
 
@@ -323,7 +501,12 @@ public class MainActivity extends Activity {
     }
 
     private void updateTabCountLabel() {
-        if (tabsLabel != null) tabsLabel.setText(tabs.size() > 1 ? "Tabs " + tabs.size() : "Tabs");
+        if (tabsLabel == null) return;
+        int priv = 0;
+        for (Tab t : tabs) if (t.incognito) priv++;
+        String label = tabs.size() > 1 ? "Tabs " + tabs.size() : "Tabs";
+        if (priv > 0) label += " · " + priv + " private";
+        tabsLabel.setText(label);
     }
 
     private void updateExtensionBadge() {
@@ -378,11 +561,11 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ webview
 
     @SuppressLint("SetJavaScriptEnabled")
-    private void configureWebView(WebView web) {
+    private void configureWebView(WebView web, boolean incognito) {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
+        s.setDatabaseEnabled(!incognito);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setSupportZoom(true);
@@ -392,12 +575,20 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " Riven/0.1");
+        s.setUserAgentString(s.getUserAgentString() + " Riven/0.3");
+        if (incognito) {
+            // Best-effort per-tab privacy: no form autofill, no disk cache.
+            // Cookies and web storage are shared by WebView and wiped when the
+            // last private tab closes (see clearPrivateData).
+            s.setSaveFormData(false);
+            s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+            web.setBackgroundColor(Color.parseColor("#15161A"));
+        }
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
 
-        web.setBackgroundColor(Color.WHITE);
+        web.setBackgroundColor(incognito ? Color.parseColor("#15161A") : Color.WHITE);
         web.setWebContentsDebuggingEnabled(prefs.devtoolsEnabled());
         web.addJavascriptInterface(new RivenBridge(web, this), "RivenNative");
         web.setWebViewClient(new RivenClient());
@@ -454,9 +645,11 @@ public class MainActivity extends Activity {
                 if (tab.title == null || tab.title.isEmpty() || tab.title.equals("New tab")) {
                     tab.title = UrlUtils.host(url);
                 }
-                final String pageUrl = url;
-                final String pageTitle = tab.title;
-                new Thread(() -> historyStore.addHistory(pageUrl, pageTitle), "riven-history").start();
+                if (!tab.incognito) {
+                    final String pageUrl = url;
+                    final String pageTitle = tab.title;
+                    new Thread(() -> historyStore.addHistory(pageUrl, pageTitle), "riven-history").start();
+                }
             }
         }
 
@@ -505,6 +698,31 @@ public class MainActivity extends Activity {
     }
 
     private final class RivenChrome extends WebChromeClient {
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (fullscreenView != null) {
+                callback.onCustomViewHidden();
+                return;
+            }
+            fullscreenView = view;
+            fullscreenCallback = callback;
+            rootLayout.addView(view, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            updateChromeMode();
+        }
+
+        @Override
+        public void onHideCustomView() {
+            if (fullscreenView == null) return;
+            rootLayout.removeView(fullscreenView);
+            fullscreenView = null;
+            if (fullscreenCallback != null) {
+                fullscreenCallback.onCustomViewHidden();
+                fullscreenCallback = null;
+            }
+            updateChromeMode();
+        }
+
         @Override
         public void onProgressChanged(WebView view, int newProgress) {
             Tab tab = tabFor(view);
@@ -1134,7 +1352,8 @@ public class MainActivity extends Activity {
 
     private void showSettingsDialog() {
         final String[] items = {
-                "Search engine: " + UrlUtils.engineName(prefs.searchEngine()),
+                "Search engine: " + SearchEngines.selected(prefs).name,
+                "Passwords (" + passwordStore.list().size() + " saved)",
                 "Block lists & toggles",
                 "Edit custom filters",
                 "Import filter list from URL",
@@ -1147,27 +1366,29 @@ public class MainActivity extends Activity {
                 .setItems(items, (d, which) -> {
                     switch (which) {
                         case 0:
-                            prefs.setSearchEngine((prefs.searchEngine() + 1) % 4);
-                            showSettingsDialog();
+                            showSearchEngineDialog();
                             break;
                         case 1:
-                            showBlockListsDialog();
+                            showPasswordsDialog();
                             break;
                         case 2:
-                            showCustomFiltersDialog();
+                            showBlockListsDialog();
                             break;
                         case 3:
-                            showImportFilterListDialog();
+                            showCustomFiltersDialog();
                             break;
                         case 4:
-                            removeImportedFilters();
+                            showImportFilterListDialog();
                             break;
                         case 5:
+                            removeImportedFilters();
+                            break;
+                        case 6:
                             prefs.setDevtoolsEnabled(!prefs.devtoolsEnabled());
                             applyDevtoolsSetting();
                             showSettingsDialog();
                             break;
-                        case 6:
+                        case 7:
                             showShieldsDialog();
                             break;
                         default:
@@ -1176,6 +1397,245 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("Close", null)
                 .show();
+    }
+
+    // ----------------------------------------------------- search engines
+
+    private void showSearchEngineDialog() {
+        final List<SearchEngines.Engine> engines = SearchEngines.all(prefs);
+        final String[] labels = new String[engines.size()];
+        for (int i = 0; i < engines.size(); i++) {
+            SearchEngines.Engine e = engines.get(i);
+            labels[i] = e.name + (e.custom ? "  ·  custom" : "") + "\n" + truncate(e.template, 64);
+        }
+        final int selected = SearchEngines.selectedIndex(prefs);
+        final boolean hasCustom = engines.size() > SearchEngines.builtinCount();
+        GlassDialog.Builder b = new GlassDialog.Builder(this)
+                .setTitle("Search engine")
+                .setSingleChoiceItems(labels, selected, (d, which) -> {
+                    prefs.setSearchEngine(which);
+                    toast("Search engine: " + SearchEngines.all(prefs).get(which).name);
+                })
+                .setPositiveButton("Add engine", (d, w) -> showAddSearchEngineDialog())
+                .setNegativeButton("Close", null);
+        if (hasCustom) {
+            b.setNeutralButton("Remove custom", (d, w) -> showRemoveSearchEngineDialog());
+        }
+        b.show();
+    }
+
+    private void showAddSearchEngineDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        final EditText nameInput = pillInput("Engine name", InputType.TYPE_CLASS_TEXT, false);
+        final EditText tplInput = pillInput("https://example.com/search?q=%s", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, false);
+        box.addView(nameInput);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(8);
+        box.addView(tplInput, tlp);
+        new GlassDialog.Builder(this)
+                .setTitle("Add search engine")
+                .setMessage("Search URL template — use %s (or {query}) where the search terms go. It must start with http:// or https://.")
+                .setView(box)
+                .setPositiveButton("Add", (d, w) -> {
+                    String name = nameInput.getText().toString().trim();
+                    String tpl = tplInput.getText().toString().trim();
+                    int idx = SearchEngines.addCustom(prefs, name, tpl);
+                    if (idx < 0) {
+                        toast("Enter a name and a URL containing %s");
+                        return;
+                    }
+                    prefs.setSearchEngine(idx);
+                    toast("Added " + SearchEngines.all(prefs).get(idx).name);
+                    showSearchEngineDialog();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showRemoveSearchEngineDialog() {
+        final List<SearchEngines.Engine> all = SearchEngines.all(prefs);
+        int customCount = all.size() - SearchEngines.builtinCount();
+        if (customCount <= 0) return;
+        final String[] names = new String[customCount];
+        for (int i = 0; i < customCount; i++) names[i] = all.get(SearchEngines.builtinCount() + i).name;
+        new GlassDialog.Builder(this)
+                .setTitle("Remove custom engine")
+                .setItems(names, (d, which) -> {
+                    SearchEngines.removeCustom(prefs, which);
+                    toast("Removed " + names[which]);
+                    showSearchEngineDialog();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private EditText pillInput(String hint, int inputType, boolean password) {
+        EditText input = new EditText(this);
+        input.setHint(hint);
+        input.setInputType(inputType | (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
+        input.setSingleLine(true);
+        input.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        input.setTypeface(getResources().getFont(R.font.inter));
+        input.setTextColor(getColor(R.color.ink));
+        input.setHintTextColor(getColor(R.color.ink_faint));
+        input.setBackgroundResource(R.drawable.bg_input_pill);
+        int pad = dp(13);
+        input.setPadding(pad, pad, pad, pad);
+        return input;
+    }
+
+    // --------------------------------------------------- password manager
+
+    private void showPasswordsDialog() {
+        final List<PasswordStore.Entry> entries = passwordStore.list();
+        final List<PasswordStore.Entry> matches = current == null || !UrlUtils.isHttp(current.url)
+                ? new ArrayList<>() : passwordStore.forHost(UrlUtils.host(current.url));
+        GlassDialog.Builder b = new GlassDialog.Builder(this)
+                .setTitle("Passwords (" + entries.size() + " saved)")
+                .setPositiveButton("Add password", (d, w) -> showPasswordEditDialog(null))
+                .setNegativeButton("Close", null);
+        if (entries.isEmpty()) {
+            b.setMessage("No saved passwords yet.\n\nPasswords are encrypted with an AES-256-GCM key kept in AndroidKeyStore and never leave this device. Fill them on a login page from this sheet.");
+        } else {
+            String[] labels = new String[entries.size()];
+            for (int i = 0; i < entries.size(); i++) {
+                PasswordStore.Entry e = entries.get(i);
+                boolean match = false;
+                for (PasswordStore.Entry m : matches) if (m.id == e.id) { match = true; break; }
+                labels[i] = (match ? "● " : "") + e.site
+                        + (e.username.isEmpty() ? "" : "  ·  " + e.username)
+                        + (match ? "\nMatches this page" : "");
+            }
+            b.setItems(labels, (d, which) -> showPasswordActions(entries.get(which)));
+        }
+        b.show();
+    }
+
+    private void showPasswordActions(final PasswordStore.Entry entry) {
+        final boolean canFill = current != null && UrlUtils.isHttp(current.url);
+        final String[] actions = {
+                canFill ? "Fill on this page" : "Fill (open a login page first)",
+                "Copy username",
+                "Copy password",
+                "Edit",
+                "Delete",
+                "Cancel"
+        };
+        new GlassDialog.Builder(this)
+                .setTitle(entry.site)
+                .setMessage("Username: " + (entry.username.isEmpty() ? "—" : entry.username)
+                        + "\nPassword: " + (entry.password.isEmpty() ? "(unavailable)" : "••••••••••••"))
+                .setItems(actions, (d, which) -> {
+                    switch (which) {
+                        case 0:
+                            if (canFill) fillPasswordOnPage(entry);
+                            break;
+                        case 1:
+                            if (!entry.username.isEmpty()) copyToClipboard(entry.username);
+                            else toast("No username saved");
+                            break;
+                        case 2:
+                            if (!entry.password.isEmpty()) copyToClipboard(entry.password);
+                            else toast("Password unavailable");
+                            break;
+                        case 3:
+                            showPasswordEditDialog(entry);
+                            break;
+                        case 4:
+                            if (passwordStore.delete(entry.id)) {
+                                toast("Deleted " + entry.site);
+                                showPasswordsDialog();
+                            } else {
+                                toast("Delete failed");
+                            }
+                            break;
+                        default:
+                            break;
+                    }
+                })
+                .show();
+    }
+
+    private void showPasswordEditDialog(final PasswordStore.Entry existing) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        final EditText siteInput = pillInput("Site (e.g. github.com)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, false);
+        final EditText userInput = pillInput("Username or email", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, false);
+        final EditText passInput = pillInput("Password", InputType.TYPE_CLASS_TEXT, true);
+        if (existing != null) {
+            siteInput.setText(existing.site);
+            userInput.setText(existing.username);
+            passInput.setText(existing.password);
+        }
+        box.addView(siteInput);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp2.topMargin = dp(8);
+        box.addView(userInput, lp2);
+        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp3.topMargin = dp(8);
+        box.addView(passInput, lp3);
+        new GlassDialog.Builder(this)
+                .setTitle(existing == null ? "Add password" : "Edit password")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    String site = siteInput.getText().toString().trim();
+                    String user = userInput.getText().toString().trim();
+                    String pass = passInput.getText().toString();
+                    if (site.isEmpty()) {
+                        toast("Site is required");
+                        return;
+                    }
+                    if (pass.isEmpty()) {
+                        toast("Password is required");
+                        return;
+                    }
+                    PasswordStore.Entry e = existing == null ? new PasswordStore.Entry() : existing;
+                    e.site = site;
+                    e.username = user;
+                    e.password = pass;
+                    if (passwordStore.save(e)) {
+                        toast("Saved password for " + site);
+                        showPasswordsDialog();
+                    } else {
+                        toast("Could not encrypt password — not saved");
+                    }
+                })
+                .setNeutralButton("Generate", (d, w) -> passInput.setText(PasswordStore.generatePassword()))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void fillPasswordOnPage(final PasswordStore.Entry entry) {
+        if (current == null || !UrlUtils.isHttp(current.url)) {
+            toast("Open a login page first");
+            return;
+        }
+        if (entry.username.isEmpty() || entry.password.isEmpty()) {
+            toast("This entry has no usable credentials");
+            return;
+        }
+        final Tab tab = current;
+        String js = "(function(u,p){"
+                + "try{"
+                + "var pw=document.querySelector('input[type=password]');"
+                + "if(!pw){return 'no-password-field';}"
+                + "function set(el,v){try{var d=Object.getOwnPropertyDescriptor(el.__proto__,'value');if(d&&d.set)d.set.call(el,v);else el.value=v;}catch(e){el.value=v;}"
+                + "el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}"
+                + "var user=null;var scope=pw.form||document;var inputs=scope.querySelectorAll('input');"
+                + "for(var i=0;i<inputs.length;i++){var el=inputs[i];if(el===pw)break;var t=(el.type||'text').toLowerCase();"
+                + "if((t==='text'||t==='email'||t==='tel')&&el.offsetParent!==null)user=el;}"
+                + "if(u&&user)set(user,u);set(pw,p);pw.focus();return 'filled';"
+                + "}catch(e){return 'error:'+e.message;}"
+                + "})(" + JSONObject.quote(entry.username) + "," + JSONObject.quote(entry.password) + ")";
+        tab.web.evaluateJavascript(js, value -> {
+            if (value != null && value.contains("filled")) toast("Filled credentials for " + entry.site);
+            else toast("No login form found on this page");
+        });
     }
 
     private void applyDevtoolsSetting() {
@@ -1734,9 +2194,13 @@ public class MainActivity extends Activity {
 
     private void showMenu() {
         final int mediaCount = mediaSniffer.snapshot().size();
+        final boolean privNow = current != null && current.incognito;
         final String[] items = {
                 "New tab",
+                privNow ? "New private tab (incognito)" : "New incognito tab",
                 "Tabs (preview)",
+                immersive ? "Exit fullscreen" : "Fullscreen (hide toolbars)",
+                "Passwords",
                 "Translate page",
                 "Reader mode",
                 "Find in page",
@@ -1756,20 +2220,26 @@ public class MainActivity extends Activity {
                 .setItems(items, (d, which) -> {
                     switch (which) {
                         case 0: createTab(null, true); break;
-                        case 1: showTabsDialog(); break;
-                        case 2: showTranslateDialog(); break;
-                        case 3: showReaderMode(); break;
-                        case 4: showFindDialog(); break;
-                        case 5: showDevtoolsDialog(); break;
-                        case 6: showMediaDialog(); break;
-                        case 7: showExtensionsDialog(); break;
-                        case 8: pickZip(); break;
-                        case 9: showBookmarksDialog(); break;
-                        case 10: showHistoryDialog(); break;
-                        case 11: showDownloadsDialog(); break;
-                        case 12: shareCurrentPage(); break;
-                        case 13: showSettingsDialog(); break;
-                        case 14: showAboutDialog(); break;
+                        case 1:
+                            createTab(null, true, true);
+                            toast("Private tab · history and form data are not saved");
+                            break;
+                        case 2: showTabsDialog(); break;
+                        case 3: toggleImmersive(); break;
+                        case 4: showPasswordsDialog(); break;
+                        case 5: showTranslateDialog(); break;
+                        case 6: showReaderMode(); break;
+                        case 7: showFindDialog(); break;
+                        case 8: showDevtoolsDialog(); break;
+                        case 9: showMediaDialog(); break;
+                        case 10: showExtensionsDialog(); break;
+                        case 11: pickZip(); break;
+                        case 12: showBookmarksDialog(); break;
+                        case 13: showHistoryDialog(); break;
+                        case 14: showDownloadsDialog(); break;
+                        case 15: shareCurrentPage(); break;
+                        case 16: showSettingsDialog(); break;
+                        case 17: showAboutDialog(); break;
                         default: break;
                     }
                 })
@@ -1834,10 +2304,12 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, previewH));
 
             TextView title = new TextView(this);
-            title.setText(isHome(tab.url) ? "New tab" : (tab.title == null || tab.title.isEmpty() ? tab.host : tab.title));
+            String baseTitle = isHome(tab.url) ? "New tab"
+                    : (tab.title == null || tab.title.isEmpty() ? tab.host : tab.title);
+            title.setText((tab.incognito ? "Incognito · " : "") + baseTitle);
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
             title.setTypeface(inter, Typeface.BOLD);
-            title.setTextColor(getColor(R.color.ink));
+            title.setTextColor(tab.incognito ? getColor(R.color.accent) : getColor(R.color.ink));
             title.setSingleLine(true);
             title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
@@ -1848,7 +2320,8 @@ public class MainActivity extends Activity {
             card.addView(title, tlp);
 
             TextView host = new TextView(this);
-            host.setText(isHome(tab.url) ? "Riven start" : tab.host);
+            host.setText(tab.incognito ? "Private · not saved"
+                    : (isHome(tab.url) ? "Riven start" : tab.host));
             host.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
             host.setTypeface(inter);
             host.setTextColor(getColor(R.color.ink_soft));
@@ -1895,9 +2368,38 @@ public class MainActivity extends Activity {
         });
         row.addView(add, alp);
 
+        // Private-tab placeholder card
+        LinearLayout priv = new LinearLayout(this);
+        priv.setOrientation(LinearLayout.VERTICAL);
+        priv.setGravity(Gravity.CENTER);
+        priv.setBackgroundResource(R.drawable.bg_newtab_card);
+        priv.setClickable(true);
+        TextView privIcon = new TextView(this);
+        privIcon.setText("◐");
+        privIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32f);
+        privIcon.setTypeface(inter, Typeface.BOLD);
+        privIcon.setTextColor(getColor(R.color.accent));
+        privIcon.setGravity(Gravity.CENTER);
+        priv.addView(privIcon);
+        TextView privLabel = new TextView(this);
+        privLabel.setText("Private tab");
+        privLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        privLabel.setTypeface(inter, Typeface.BOLD);
+        privLabel.setTextColor(getColor(R.color.ink_soft));
+        priv.addView(privLabel);
+        priv.setOnClickListener(v -> {
+            createTab(null, true, true);
+            if (holder[0] != null) holder[0].dismiss();
+        });
+        row.addView(priv, alp);
+
         hsv.addView(row);
+        int incognitoCount = 0;
+        for (Tab t : tabs) if (t.incognito) incognitoCount++;
+        String tabTitle = "Tabs (" + tabs.size() + ")"
+                + (incognitoCount > 0 ? " · " + incognitoCount + " private" : "");
         Dialog d = new GlassDialog.Builder(this)
-                .setTitle("Tabs (" + tabs.size() + ")")
+                .setTitle(tabTitle)
                 .setView(hsv)
                 .setNegativeButton("Close", null)
                 .show();
@@ -1948,9 +2450,9 @@ public class MainActivity extends Activity {
     }
 
     private void showAboutDialog() {
-        String msg = "Riven 0.2.0\n"
+        String msg = "Riven 0.3.0\n"
                 + "A privacy-first, feature-packed Android browser.\n\n"
-                + "Built-in features: Riven Shields with togglable block lists, Chrome Web Store content-script extensions, userscripts, 32-chunk in-app downloader with folder preview, visual tab previews, automatic media detection, in-app DevTools and remote debugging, translate, reader mode, ZIP extraction, history and bookmarks.\n\n"
+                + "Built-in features: full-bleed page with immersive fullscreen, incognito tabs, encrypted password manager (AES-256-GCM via AndroidKeyStore), multi-engine search with custom engines, Riven Shields with togglable block lists, Chrome Web Store content-script extensions, 32-chunk in-app downloader with folder preview, visual tab previews, automatic media detection, in-app DevTools, translate, reader mode, ZIP extraction, history and bookmarks.\n\n"
                 + "Riven is an independent clean-room project. It is not affiliated with or endorsed by any other browser vendor.";
         new GlassDialog.Builder(this)
                 .setTitle("About Riven")
@@ -1969,6 +2471,19 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (fullscreenView != null) {
+            // Ask the page to leave element-fullscreen; WebView then calls onHideCustomView.
+            if (current != null) current.web.evaluateJavascript(
+                    "(function(){var e=document.fullscreenElement||document.webkitFullscreenElement;"
+                            + "if(e&&document.exitFullscreen){document.exitFullscreen();return 'x';}"
+                            + "if(e&&document.webkitExitFullscreen){document.webkitExitFullscreen();return 'x';}return '';})()",
+                    null);
+            return;
+        }
+        if (immersive) {
+            toggleImmersive();
+            return;
+        }
         if (current != null && current.web.canGoBack()) {
             current.web.goBack();
         } else if (tabs.size() > 1) {

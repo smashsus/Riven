@@ -16,7 +16,17 @@ Riven is a single-activity Android app built directly on `android.webkit.WebView
 | `Downloader` | `filesDir/downloads/` staging + `downloads.json`, MediaStore `Download/Riven/` | 32-chunk downloads + history |
 | `HistoryStore` | SQLite `riven.db` | history + bookmarks |
 
-`MainActivity` reads them from `RivenApp.get()`.
+`MainActivity` reads them from `RivenApp.get()`. Two lightweight helpers are owned directly by `MainActivity`: `PasswordStore` (`filesDir/passwords.json` + AndroidKeyStore AES key) and the static `SearchEngines` registry (`Prefs.search_engine` index + `search_engines_custom` JSON).
+
+## Search engines
+
+`SearchEngines` exposes `all(prefs)` = 9 built-ins (Google, DuckDuckGo, Bing, Brave, Startpage, Ecosia, Qwant, Yahoo, Wikipedia) followed by user-defined engines stored as `[{name, template}]` in `Prefs.customSearchEngines()`. Each engine has a URL template containing `%s` (or `{query}`/`%q`). `normalizeTemplate()` prepends `https://` when missing and rejects templates without a query placeholder or with whitespace; duplicate built-in names are suffixed. `normalizeInput(prefs, raw)` passes the selected engine's rendered search URL into `UrlUtils.normalizeInput(raw, searchUrl)`, which still handles scheme-qualified URLs, bare hosts (`https://`, `http://` for localhost/IPs) and everything else as a search. Removing a custom engine adjusts the persisted index so the selection stays valid.
+
+## Password manager
+
+`PasswordStore` keeps a JSON array in `filesDir/passwords.json`: `{id, site, username, pass}` where `pass` is `base64(iv):base64(ciphertext)` from AES-256-GCM. The 256-bit key lives in AndroidKeyStore under alias `riven_passwords_key` and is generated on first save (`KeyGenParameterSpec`, GCM, no padding). `save()` encrypts, assigns a monotonic id and atomically rewrites via a `.tmp` file; `list()` decrypts each entry; `forHost(host)` normalizes sites (strip scheme/path/port/`www.`) and matches exact or parent domains. Because `allowBackup=false` and the key is non-exportable, the vault cannot be copied off-device or restored after reinstall.
+
+Filling is user-initiated from the Passwords sheet: `fillPasswordOnPage()` runs an injected function that locates the first `input[type=password]`, finds the nearest preceding visible text/email/tel input in the same form, sets values through the native `value` setter (so React/Vue controlled inputs notice) and dispatches bubbling `input` and `change` events, then focuses the password field. Nothing is exposed to page JS automatically — a hostile page cannot pull credentials through the bridge.
 
 ## Request flow
 
@@ -131,9 +141,22 @@ Only `http`/`https` URLs are stored. `Prefs` holds adblock/cosmetic toggles, per
 
 `MediaSniffer.observe(url, mime, pageUrl)` runs in `shouldInterceptRequest` and records candidates (HLS `.m3u8`, DASH `.mpd`, direct video/audio, playlist lookalikes) tagged with the page URL. `countForPage(pageUrl)` returns matching items by URL or same host. `MainActivity.updateMediaChip()` shows the floating `media_chip` above the nav bar when the current tab's page has at least one item; it is refreshed on tab select, page start/finish, each detected media request and on Clear. Tapping the chip opens the detected media list (download / copy URL / open), so there is no permanent "media sniffer" feature card; the Menu still exposes *Detected media* as an explicit entry.
 
+## Tabs and incognito
+
+Each `Tab` owns a `WebView`, URL/title/host, per-page block count, console buffer and an `incognito` flag. `createTab(url, select, incognito)` builds the WebView through `configureWebView(web, incognito)`:
+
+- Normal tabs: shared CookieManager, DOM storage and database, disk cache, form data saving.
+- Incognito tabs: `setSaveFormData(false)`, `LOAD_NO_CACHE`, database disabled, dark background; `onPageFinished` skips `HistoryStore.addHistory`. Selecting a tab calls `applyTabChrome()`, which switches the URL pill between `bg_glass_pill` and `bg_pill_dark` (white text/icon/hint, "Search privately or enter URL"). The Tabs preview rail marks private cards and adds a private-tab placeholder card; the tab label appends "· N private".
+
+WebView has a single process-wide cookie jar and web-storage pool, so private tabs cannot be isolated at the network layer. `closeTab` detects when the last incognito tab closes and calls `clearPrivateData()`: it snapshots cookies of open regular tabs, calls `CookieManager.removeAllCookies`, restores those cookies, deletes all WebStorage data, clears WebViewDatabase form/auth data and clears disk caches. This is an approximation (regular tabs' localStorage is wiped and cookies for non-open sites are lost) and is documented as a WebView limitation.
+
+## Window chrome, full-bleed page and fullscreen
+
+The layout follows Chromium/Firefox Android: `browser_container` has no margins, radius, clip or elevation — the WebView fills the full width between the top toolbar and the floating nav pill, edge to edge. Normal mode sets status/navigation bar colours to `page` and uses `fitsSystemWindows=true` on the root. `toggleImmersive()` (Menu → Fullscreen) hides `top_bar`, `nav_bar`, progress and overlay pills (GONE, so the WebView expands into the freed space), sets `rootLayout.setFitsSystemWindows(false)` and applies `IMMERSIVE_STICKY | FULLSCREEN | HIDE_NAVIGATION | LAYOUT_*`; Back exits immersive first. `RivenChrome.onShowCustomView/onHideCustomView` attach the HTML5 fullscreen video view over the root layout and reuse `updateChromeMode()` (driven by `immersive || fullscreenView != null`). `onWindowFocusChanged` re-applies the immersive flags.
+
 ## UI
 
-A single `activity_main.xml` in the Liquid Glass style (see `docs/design.md`): a `FrameLayout` root holding a vertical `LinearLayout` (floating header with circular shields button, glass URL pill, circular new-tab (+) and extensions (puzzle) buttons with an installed-count badge; thin progress bar; WebView inside a rounded white pane; floating 70 dp glass nav pill with Back, Forward, Home, Tabs, Menu), plus two overlay pills above the nav bar: `download_chip` and `media_chip` (both hidden by default). Home is the only nav item that receives the selected pill; Back/Forward dim when unavailable; the Tabs label shows the tab count when > 1.
+A single `activity_main.xml` in the Liquid Glass style (see `docs/design.md`): a `FrameLayout` root holding a vertical `LinearLayout` (compact top toolbar with circular shields button, glass URL pill, circular new-tab (+) and extensions (puzzle) buttons with an installed-count badge; 2 dp progress bar; full-bleed white `browser_container` with weight 1; floating 58 dp glass nav pill with Back, Forward, Home, Tabs, Menu), plus two overlay pills above the nav bar: `download_chip` and `media_chip` (both hidden by default). Home is the only nav item that receives the selected pill; Back/Forward dim when unavailable; the Tabs label shows the tab count when > 1.
 
 The top-bar **+** calls `createTab(null, true)`; the **puzzle** calls `showExtensionsDialog()`. The Tabs button opens the thumbnail preview rail (`captureTabPreview` scales `WebView.capturePicture()` onto a white bitmap). The Extensions sheet's *Add extension* leads to Chrome Web Store install, file import or bundled samples.
 

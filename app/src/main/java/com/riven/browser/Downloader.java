@@ -478,7 +478,7 @@ public final class Downloader {
         conn.setReadTimeout(30000);
         conn.setRequestProperty("Accept-Encoding", "identity");
         conn.setRequestProperty("User-Agent", userAgent != null && !userAgent.isEmpty()
-                ? userAgent : "Mozilla/5.0 (Linux; Android 14) Riven/0.2");
+                ? userAgent : "Mozilla/5.0 (Linux; Android 14) Riven/0.3");
         if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
         if (referer != null && !referer.isEmpty()) conn.setRequestProperty("Referer", referer);
         if (range != null) conn.setRequestProperty("Range", range);

@@ -15,31 +15,32 @@
         android:clipToPadding="false"
         android:orientation="vertical">
 
-        <!-- Floating glass header: shields, URL pill, new tab, extensions -->
+        <!-- Compact Chromium-style top toolbar: shields, URL pill, new tab, extensions -->
         <LinearLayout
+            android:id="@+id/top_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingLeft="12dp"
-            android:paddingTop="10dp"
-            android:paddingRight="12dp"
-            android:paddingBottom="8dp">
+            android:paddingLeft="8dp"
+            android:paddingTop="6dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="6dp">
 
             <FrameLayout
                 android:id="@+id/shield_button"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_shield_button"
                 android:clickable="true"
                 android:contentDescription="@string/shield_description"
-                android:elevation="5dp"
+                android:elevation="4dp"
                 android:focusable="true">
 
                 <ImageView
                     android:id="@+id/shield_icon"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_shield"
@@ -50,8 +51,8 @@
                     android:layout_width="17dp"
                     android:layout_height="17dp"
                     android:layout_gravity="top|end"
-                    android:layout_marginTop="3dp"
-                    android:layout_marginEnd="2dp"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginEnd="1dp"
                     android:background="@drawable/bg_shield_badge"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -63,20 +64,22 @@
             </FrameLayout>
 
             <LinearLayout
+                android:id="@+id/url_pill"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_marginStart="7dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_glass_pill"
-                android:elevation="5dp"
+                android:elevation="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="13dp"
+                android:paddingStart="12dp"
                 android:paddingEnd="10dp">
 
                 <ImageView
-                    android:layout_width="19dp"
-                    android:layout_height="19dp"
+                    android:id="@+id/url_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_search"
                     android:tint="@color/ink_faint" />
@@ -99,23 +102,23 @@
                     android:singleLine="true"
                     android:textColor="@color/ink"
                     android:textColorHint="@color/ink_faint"
-                    android:textSize="14.5sp" />
+                    android:textSize="14sp" />
             </LinearLayout>
 
             <FrameLayout
                 android:id="@+id/btn_new_tab"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="7dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_shield_button"
                 android:clickable="true"
                 android:contentDescription="@string/new_tab"
-                android:elevation="5dp"
+                android:elevation="4dp"
                 android:focusable="true">
 
                 <ImageView
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_add"
@@ -124,18 +127,18 @@
 
             <FrameLayout
                 android:id="@+id/btn_extensions"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="7dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_shield_button"
                 android:clickable="true"
                 android:contentDescription="@string/extensions"
-                android:elevation="5dp"
+                android:elevation="4dp"
                 android:focusable="true">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_extensions"
@@ -146,8 +149,8 @@
                     android:layout_width="17dp"
                     android:layout_height="17dp"
                     android:layout_gravity="top|end"
-                    android:layout_marginTop="3dp"
-                    android:layout_marginEnd="2dp"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginEnd="1dp"
                     android:background="@drawable/bg_shield_badge"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -163,44 +166,40 @@
             android:id="@+id/progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:layout_marginLeft="22dp"
-            android:layout_marginRight="22dp"
+            android:layout_height="2dp"
             android:max="100"
             android:progressBackgroundTint="@android:color/transparent"
             android:progressTint="@color/accent"
             android:visibility="gone" />
 
-        <!-- The page sits like a rounded pane floating over the ambient backdrop -->
+        <!--
+          The page is full-bleed: it fills every pixel between the toolbars, edge to edge,
+          with no margins, rounding or elevation. This is the Chromium/Firefox Android
+          content model — the browser chrome frames the page instead of sitting around a card.
+        -->
         <FrameLayout
             android:id="@+id/browser_container"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginLeft="10dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginRight="10dp"
-            android:layout_marginBottom="8dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_page_card"
-            android:clipToOutline="true"
-            android:elevation="6dp" />
+            android:background="@color/white" />
 
-        <!-- Floating glass navigation pill -->
+        <!-- Compact floating glass navigation pill -->
         <LinearLayout
             android:id="@+id/nav_bar"
             android:layout_width="match_parent"
-            android:layout_height="70dp"
-            android:layout_marginLeft="14dp"
-            android:layout_marginRight="14dp"
-            android:layout_marginBottom="10dp"
+            android:layout_height="58dp"
+            android:layout_marginLeft="12dp"
+            android:layout_marginRight="12dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/bg_nav_bar"
             android:baselineAligned="false"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:elevation="12dp"
+            android:elevation="10dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="6dp">
+            android:padding="5dp">
 
             <LinearLayout
                 android:id="@+id/btn_back"
@@ -286,7 +285,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="136dp"
+        android:layout_marginBottom="108dp"
         android:background="@drawable/bg_pill_dark"
         android:clickable="true"
         android:elevation="10dp"
@@ -294,9 +293,9 @@
         android:fontFamily="@font/inter"
         android:maxWidth="300dp"
         android:paddingLeft="16dp"
-        android:paddingTop="10dp"
+        android:paddingTop="9dp"
         android:paddingRight="16dp"
-        android:paddingBottom="10dp"
+        android:paddingBottom="9dp"
         android:singleLine="true"
         android:ellipsize="end"
         android:textColor="@color/white"
@@ -309,7 +308,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="92dp"
+        android:layout_marginBottom="72dp"
         android:background="@drawable/bg_pill_dark"
         android:clickable="true"
         android:elevation="10dp"
@@ -317,9 +316,9 @@
         android:fontFamily="@font/inter"
         android:maxWidth="300dp"
         android:paddingLeft="16dp"
-        android:paddingTop="10dp"
+        android:paddingTop="9dp"
         android:paddingRight="16dp"
-        android:paddingBottom="10dp"
+        android:paddingBottom="9dp"
         android:singleLine="true"
         android:ellipsize="end"
         android:textColor="@color/white"

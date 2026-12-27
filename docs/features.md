@@ -4,7 +4,7 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 
 ## Legend
 
-- **Shipped** — working in Riven 0.2.0, in-app.
+- **Shipped** — working in Riven 0.3.0, in-app.
 - **Partial** — useful subset implemented, meaningful gaps remain.
 - **Native spec** — feature understood from the reference, independent implementation planned or deferred.
 - **Dropped** — intentionally not built.
@@ -14,14 +14,16 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 | Feature | Reference evidence | Riven status |
 |---|---|---|
 | Tabbed browsing | Chromium tab model | **Shipped** — WebView tabs, horizontal thumbnail preview rail with per-card close and "+" card, top-bar new-tab button |
-| Omnibox with search + URL detection | Chromium omnibox | **Shipped** — Google/DuckDuckGo/Bing/Brave, URL heuristics |
+| Omnibox with search + URL detection | Chromium omnibox | **Shipped** — 9 built-in engines + unlimited custom template engines (`%s` / `{query}`), URL heuristics |
+| Full-bleed page + fullscreen | Chromium/Firefox Android content model, fullscreen API | **Shipped** — WebView fills between toolbars edge-to-edge with no card/rounding; Menu → Fullscreen immersive mode hides toolbars + system bars; native `onShowCustomView` video fullscreen |
 | History | Chromium history | **Shipped** — SQLite, list dialog, clear |
 | Bookmarks | Chromium bookmarks | **Shipped** — SQLite, add current page, remove |
 | Find in page | Chromium find | **Shipped** — native WebView find |
 | Downloads | `CloakDownloadController` | **Shipped** — in-app 32-chunk ranged downloader (redirect-safe, retries, single-stream fallback), cookies/UA/referrer, MediaStore publish to `Download/Riven/`, folder-browser sheet with open/share/delete, active progress pill; no pause/resume |
 | Home / new tab page | Chromium NTP | **Shipped** — minimal Liquid Glass start page: wordmark + single search pill, no dashboard (`home.html`) |
 | Share page | Chromium share | **Shipped** |
-| Incognito / private tabs | Chromium incognito | **Native spec** — roadmap (isolated cookie jars) |
+| Incognito / private tabs | Chromium incognito | **Partial** — private tabs (menu, long-press +, preview card) with dark URL pill, no history, no form autofill, no disk cache; cookies/web storage are shared by WebView and wiped when the last private tab closes (open regular tabs' cookies restored); no isolated cookie jar/process |
+| Password manager | Chromium password manager | **Partial** — local vault encrypted with AES-256-GCM via AndroidKeyStore, add/edit/delete, 20-char generator, copy username/password, fill into the visible login form on matching pages; no autofill save prompt, sync, or biometric lock |
 | Vertical tabs / sidebar | `CloakExtensionSidePanelContents`, sidebar | **Native spec** — extensions side panel not built |
 | Tab groups / tab restore | Chromium | **Native spec** |
 | Reader / speedreader | `CLOAK_AUTO_READER`, Brave speedreader, `cloak/browser/markdown` | **Shipped** — heuristic reader overlay, font sizing; markdown viewer not built |
@@ -105,7 +107,7 @@ This page tracks what the reference APK exposed, what Riven ships today, and wha
 | Favicon proxy | `f.quetta.net/favicon` | **Dropped** — no third-party favicon fetching |
 | Crash reporting / analytics | `cloak_crash`, `mixpanel_sdk`, Crashlytics | **Dropped** — no telemetry |
 | Firebase / GMS / Play Core | base manifest components | **Dropped** |
-| Custom user agent | `Quetta User Agent` | **Partial** — appends `Riven/0.2`; no UA switcher UI |
+| Custom user agent | `Quetta User Agent` | **Partial** — appends `Riven/0.3`; no UA switcher UI |
 | Default browser role | Chromium intent filters | **Partial** — handles `VIEW` for http/https, not `http` authentication or `web+` schemes |
 | Autofill / passwords | Chromium + GMS | **Native spec** — WebView autofill only |
 | Proxy settings | Chromium | **Native spec** |

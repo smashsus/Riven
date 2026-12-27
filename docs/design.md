@@ -34,29 +34,32 @@ Depth comes from two sources only: wide, low-opacity shadows under floating pane
 
 ```
 ┌──────────────────────────────────────────┐
-│ (shield) [🔍 URL                  ] (+) (🧩) │  circles 42 dp + glass URL pill
-│           ────────────────────────       │  thin accent progress
+│ (shield) [🔍 URL                  ] (+) (🧩) │  compact 40 dp circles + 44 dp URL pill
+│──────────────────────────────────────────│  2 dp accent progress, full width
+│                                          │
+│                                          │
+│                 page                     │  full-bleed WebView: edge to edge,
+│            (full width, no              │  no margins, no radius, no elevation
+│             rounded card)                │  (Chromium / Firefox Android model)
+│                                          │
+│                                          │
+│            [ ▶ 2 media streams ]         │  floating dark pill over the page bottom
 │  ╭────────────────────────────────────╮  │
-│  │                                    │  │  WebView in a 28 dp rounded white pane
-│  │              page                  │  │  floating over the ambient backdrop
-│  │                                    │  │
-│  ╰────────────────────────────────────╯  │
-│            [ ▶ 2 media streams ]         │  floating dark pill (auto media / download)
-│  ╭────────────────────────────────────╮  │
-│  │  ‹     ›     ⌂     ⊞     ≡         │  │  floating 70 dp glass navigation pill
-│  │ Back  Fwd  Home  Tabs  Menu        │  │  selected item gets a brighter inner pill
+│  │  ‹    ›    ⌂    ⊞    ≡             │  │  floating 58 dp glass navigation pill
+│  │ Back Fwd Home Tabs Menu            │  │  selected item gets a brighter inner pill
 │  ╰────────────────────────────────────╯  │
 └──────────────────────────────────────────┘
 ```
 
 - **Shields button**: circular glass. The shield outline turns accent and a small accent badge appears when trackers are blocked on the current page; it goes faint when blocking is off.
-- **URL pill**: search glyph, borderless Inter input, `actionGo` keyboard action.
-- **New-tab (+) circle**: `bg_shield_button.xml` glass circle with `ic_add`; top-right of the URL pill.
+- **URL pill**: search glyph, borderless Inter input, `actionGo` keyboard action. In an incognito tab the pill switches to `bg_pill_dark.xml` with white text, white hint and the hint "Search privately or enter URL".
+- **New-tab (+) circle**: `bg_shield_button.xml` glass circle with `ic_add`; top-right of the URL pill. Long-press opens a private tab.
 - **Extensions (puzzle) circle**: same glass circle with `ic_extensions` and an accent installed-count badge (hidden at zero).
-- **Page pane**: `bg_page_card.xml`, 28 dp radius, clipped via `clipToOutline`, 6 dp elevation, 10 dp side margins.
-- **Nav bar**: `bg_nav_bar.xml` (strong glass, 36 dp radius, 12 dp elevation). Five items in `bg_nav_item.xml`; the selected item gets `bg_nav_active.xml` (a brighter inner pill) and an accent icon. The Tabs label gains the tab count while more than one tab is open.
-- **Home pane** is the only place where Home gets the selected pill; Back/Forward dim to 38% when they have nothing to do.
-- **Floating overlay pills** (`bg_pill_dark.xml`, white 12.5 sp bold text): `media_chip` (92 dp from bottom, above the nav bar) appears only when the current page has detected streams; `download_chip` (136 dp) shows the lead active download's percent, filename and chunk count. They are hidden by default and sit centered over the page pane.
+- **Page**: fills `browser_container` between the top toolbar and bottom nav pill, full width, white background, zero margin/radius/elevation. The ambient backdrop is only visible in the chrome strips around the toolbar and nav pill. This follows the biggest open-source mobile browsers (Chromium, Firefox/Fenix): full-width web content framed by slim browser controls rather than a page card floating in a decorated canvas.
+- **Nav bar**: `bg_nav_bar.xml` (strong glass, 36 dp radius, 10 dp elevation), 58 dp tall, 5 dp inner padding. Five items in `bg_nav_item.xml`; the selected item gets `bg_nav_active.xml` (a brighter inner pill) and an accent icon. Labels are 9.5 sp, icons 22 dp. The Tabs label gains the tab count and "· N private" when private tabs are open.
+- **Home page** is the only place where Home gets the selected pill; Back/Forward dim to 38% when they have nothing to do.
+- **Fullscreen / immersive**: Menu → Fullscreen hides the top toolbar, progress bar, nav pill, overlay chips and the system status/navigation bars (`IMMERSIVE_STICKY`); the WebView expands edge to edge under the system bars. Back exits. HTML5 fullscreen video uses the same chrome-hiding path via `onShowCustomView`/`onHideCustomView`.
+- **Floating overlay pills** (`bg_pill_dark.xml`, white 12.5 sp bold text): `media_chip` (72 dp from bottom, above the nav bar) appears only when the current page has detected streams; `download_chip` (108 dp) shows the lead active download's percent, filename and chunk count. They are hidden by default and sit centered over the page; both are hidden in fullscreen.
 
 ## Dialogs
 
@@ -84,6 +87,7 @@ The Tabs button opens a `GlassDialog` whose custom view is a horizontal `Horizon
 - **Preview** — `bg_preview.xml` 16 dp rounded frame holding a white-backed bitmap captured from `WebView.capturePicture()` (scaled to card width, clipped via `clipToOutline`), with a 24 dp dark circular `×` button (`bg_close_circle.xml`) overlaid top-right.
 - **Title / host** — 13 sp bold single-line title and 10.5 sp soft host (or "New tab" / "Riven start" for the start page).
 - **"+" card** — `bg_newtab_card.xml`, dashed hairline outline, big + and "New tab" label, opens a fresh tab and dismisses the rail.
+- **Private card** — same dashed card with an accent ◐ glyph and "Private tab" label; private tabs show "Incognito ·" prefix in accent and "Private · not saved" as the host line, and the rail title appends "· N private".
 
 Tapping a card selects that tab and dismisses; closing the only tab opens a fresh start page.
 

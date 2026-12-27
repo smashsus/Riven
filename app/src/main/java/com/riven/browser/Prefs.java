@@ -28,13 +28,22 @@ public final class Prefs {
         sp.edit().putBoolean("cosmetic_enabled", enabled).apply();
     }
 
-    /** 0 = Google, 1 = DuckDuckGo, 2 = Bing, 3 = Brave. */
+    /** Index into {@link SearchEngines#all(Prefs)}: built-ins first, then custom engines. */
     public int searchEngine() {
         return sp.getInt("search_engine", 0);
     }
 
     public void setSearchEngine(int engine) {
         sp.edit().putInt("search_engine", engine).apply();
+    }
+
+    /** JSON array of user-defined search engines: [{name, template}]. */
+    public String customSearchEngines() {
+        return sp.getString("search_engines_custom", "[]");
+    }
+
+    public void setCustomSearchEngines(String json) {
+        sp.edit().putString("search_engines_custom", json == null ? "[]" : json).apply();
     }
 
     public String lastTranslateLang() {

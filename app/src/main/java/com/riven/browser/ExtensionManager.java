@@ -194,7 +194,7 @@ public final class ExtensionManager {
             conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Riven/0.2 Chrome/124.0.0.0");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Riven/0.3 Chrome/124.0.0.0");
             conn.setRequestProperty("Accept-Encoding", "identity");
             int code = conn.getResponseCode();
             if (code != 200) throw new IOException("Chrome Web Store returned HTTP " + code);
