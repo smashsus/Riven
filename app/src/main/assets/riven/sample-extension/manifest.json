@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Riven Starter Extension",
+  "version": "1.0.0",
+  "description": "Demo content-script extension. Adds a small Riven badge and counts visits on example.com and Wikipedia.",
+  "content_scripts": [
+    {
+      "matches": ["https://example.com/*", "https://*.wikipedia.org/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

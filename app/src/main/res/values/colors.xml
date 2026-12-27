@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_bg">#0D1224</color>
+    <color name="chrome_bg">#0D1224</color>
+    <color name="chrome_bg_alt">#161D36</color>
+    <color name="chrome_accent">#4F7CFF</color>
+    <color name="chrome_text">#E8ECFF</color>
+    <color name="chrome_muted">#8D97BD</color>
+    <color name="shield_ok">#1E9E6A</color>
+    <color name="shield_hit">#D9822B</color>
+</resources>

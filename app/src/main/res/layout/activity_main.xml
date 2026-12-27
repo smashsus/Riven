@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/chrome_bg"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@color/chrome_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="10dp"
+        android:paddingRight="10dp">
+
+        <TextView
+            android:id="@+id/shield_badge"
+            android:layout_width="38dp"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_shield"
+            android:gravity="center"
+            android:text="@string/shield_zero"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/url_bar"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginLeft="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_url"
+            android:hint="@string/url_hint"
+            android:imeOptions="actionGo"
+            android:inputType="textUri"
+            android:maxLines="1"
+            android:paddingLeft="14dp"
+            android:paddingRight="14dp"
+            android:selectAllOnFocus="true"
+            android:singleLine="true"
+            android:textColor="@color/chrome_text"
+            android:textColorHint="@color/chrome_muted"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:max="100"
+        android:progressTint="@color/chrome_accent" />
+
+    <FrameLayout
+        android:id="@+id/browser_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#FFFFFF" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:background="@color/chrome_bg_alt"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btn_back"
+            style="@style/BarButton"
+            android:text="@string/back" />
+
+        <TextView
+            android:id="@+id/btn_forward"
+            style="@style/BarButton"
+            android:text="@string/forward" />
+
+        <TextView
+            android:id="@+id/btn_home"
+            style="@style/BarButton"
+            android:text="@string/home" />
+
+        <TextView
+            android:id="@+id/btn_tabs"
+            style="@style/BarButton"
+            android:text="@string/tabs" />
+
+        <TextView
+            android:id="@+id/btn_menu"
+            style="@style/BarButton"
+            android:text="@string/menu" />
+    </LinearLayout>
+</LinearLayout>

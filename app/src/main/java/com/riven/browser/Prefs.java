@@ -1,0 +1,71 @@
+package com.riven.browser;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** Small typed wrapper around SharedPreferences for Riven settings. */
+public final class Prefs {
+    private static final String NAME = "riven_prefs";
+    private final SharedPreferences sp;
+
+    public Prefs(Context context) {
+        this.sp = context.getSharedPreferences(NAME, Context.MODE_PRIVATE);
+    }
+
+    public boolean adblockEnabled() {
+        return sp.getBoolean("adblock_enabled", true);
+    }
+
+    public void setAdblockEnabled(boolean enabled) {
+        sp.edit().putBoolean("adblock_enabled", enabled).apply();
+    }
+
+    public boolean cosmeticEnabled() {
+        return sp.getBoolean("cosmetic_enabled", true);
+    }
+
+    public void setCosmeticEnabled(boolean enabled) {
+        sp.edit().putBoolean("cosmetic_enabled", enabled).apply();
+    }
+
+    /** 0 = Google, 1 = DuckDuckGo, 2 = Bing, 3 = Brave. */
+    public int searchEngine() {
+        return sp.getInt("search_engine", 0);
+    }
+
+    public void setSearchEngine(int engine) {
+        sp.edit().putInt("search_engine", engine).apply();
+    }
+
+    public String lastTranslateLang() {
+        return sp.getString("translate_lang", "hi");
+    }
+
+    public void setLastTranslateLang(String lang) {
+        sp.edit().putString("translate_lang", lang).apply();
+    }
+
+    public boolean extensionEnabled(String id, boolean fallback) {
+        return sp.getBoolean("ext_enabled_" + id, fallback);
+    }
+
+    public void setExtensionEnabled(String id, boolean enabled) {
+        sp.edit().putBoolean("ext_enabled_" + id, enabled).apply();
+    }
+
+    public String customFilters() {
+        return sp.getString("custom_filters", "");
+    }
+
+    public void setCustomFilters(String filters) {
+        sp.edit().putString("custom_filters", filters == null ? "" : filters).apply();
+    }
+
+    public boolean readerDark() {
+        return sp.getBoolean("reader_dark", true);
+    }
+
+    public void setReaderDark(boolean dark) {
+        sp.edit().putBoolean("reader_dark", dark).apply();
+    }
+}

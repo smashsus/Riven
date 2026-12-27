@@ -1,0 +1,9 @@
+build/
+dist/
+*.keystore
+*.jks
+.idea/
+*.iml
+.DS_Store
+local.properties
+node_modules/
